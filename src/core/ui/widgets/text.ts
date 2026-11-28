@@ -10,7 +10,11 @@ export type TitleAction = {
   onClick: () => void;
 };
 
-export type TitleOptions = { actions?: readonly TitleAction[] };
+export type TitleOptions = {
+  actions?: readonly TitleAction[];
+  /** makes the title a ▸/▾ toggle for the rows the menu draws under it */
+  collapse?: { collapsed: boolean; onToggle: () => void };
+};
 
 export function appendTitle(
   title: string,
@@ -19,11 +23,20 @@ export function appendTitle(
 ): void {
   const titleRow = insertSectionStartRow('cheat-menu-title-row');
   const titleText = titleRow.insertCell();
-  titleText.colSpan = 2;
-  titleText.className = 'cheat-menu-cell-title';
   const sideCell = titleRow.insertCell();
-  sideCell.className = 'cheat-menu-cell-title cheat-menu-title-side';
-  titleText.innerHTML = title;
+  // a count plus a few icons is wider than the status column
+  const wideSide = !!options.actions?.length;
+  titleText.colSpan = wideSide ? 1 : 2;
+  sideCell.colSpan = wideSide ? 2 : 1;
+  titleText.className = 'cheat-menu-cell-title';
+  sideCell.className = wideSide
+    ? 'cheat-menu-cell-title cheat-menu-title-side cheat-menu-title-side-wide'
+    : 'cheat-menu-cell-title cheat-menu-title-side';
+  if (options.collapse) {
+    titleText.appendChild(createCollapseToggle(title, options.collapse));
+  } else {
+    titleText.innerHTML = title;
+  }
   if (sideText) sideCell.innerHTML = sideText;
   for (const action of options.actions ?? []) {
     sideCell.appendChild(createTitleAction(action));
@@ -44,6 +57,23 @@ function createTitleAction(action: TitleAction): HTMLButtonElement {
   button.addEventListener('click', (event) => {
     event.stopPropagation();
     action.onClick();
+  });
+  return button;
+}
+
+function createCollapseToggle(
+  title: string,
+  collapse: NonNullable<TitleOptions['collapse']>,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'cheat-menu-title-toggle';
+  button.title = collapse.collapsed ? 'Expand' : 'Collapse';
+  button.innerHTML = `${collapse.collapsed ? '▸' : '▾'} ${title}`;
+  button.tabIndex = -1;
+  button.addEventListener('click', (event) => {
+    event.stopPropagation();
+    collapse.onToggle();
   });
   return button;
 }

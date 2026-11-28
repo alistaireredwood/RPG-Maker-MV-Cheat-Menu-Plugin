@@ -1,7 +1,12 @@
 import { defineFeature } from '@src/core/feature.ts';
 import { renameV1Keys } from '@src/core/persistence.ts';
 import type { MenuBuilder } from '@src/core/ui/builder.ts';
-import { ICON_EDIT, ICON_FILTER } from '@src/core/ui/icons.ts';
+import {
+  ICON_EDIT,
+  ICON_FILTER,
+  ICON_STAR,
+  ICON_STAR_FILLED,
+} from '@src/core/ui/icons.ts';
 import { updateMenu } from '@src/core/ui/render.ts';
 import { getSearchKeyword, widgetState } from '@src/core/ui/widgetState.ts';
 import {
@@ -13,6 +18,7 @@ import {
   makeScroll,
   type IdMatcher,
 } from '@src/shared/controls/listSelector.ts';
+import type { ScrollHandler } from '@src/core/ui/widgets/scrollSelector.ts';
 import { onOffLabel, playToggleSound } from '@src/shared/controls/status.ts';
 import { dictionaryLabels } from '@src/shared/game/dictionarySources.ts';
 import { systemNameLabels } from '@src/shared/game/systemNames.ts';
@@ -25,6 +31,16 @@ import {
   resetVariableName,
 } from '@src/shared/game/variableNames.ts';
 import { variableEntries, type VariableEntry } from './displayNames.ts';
+import {
+  favouriteAfterRemoval,
+  favouriteIds,
+  favouritesCollapsed,
+  scrollFavourite,
+  setFavourites,
+  shownFavourite,
+  toggleFavourite,
+  toggleFavouritesCollapsed,
+} from './favourites.ts';
 import {
   defaultFilter,
   isDefaultFilter,
@@ -51,6 +67,8 @@ const TYPE_LABELS: Record<ValueType, string> = {
 // filters are per save: which keys matter depends on where the player is
 const state = {
   selection: 1,
+  /** a variable id; 0 or one no longer starred shows the first favourite */
+  favouriteSelection: 0,
   filter: defaultFilter(),
 };
 
@@ -88,11 +106,52 @@ const scroll = makeScroll({
   startIdx: 0,
 });
 
-const addAmount = makeApplyAmount((amount) => {
-  const id = state.selection;
-  if (exists(id))
-    $gameVariables.setValue(id, $gameVariables.value(id) + amount);
-});
+const amountAdder = (getId: () => number): ScrollHandler =>
+  makeApplyAmount((amount) => {
+    const id = getId();
+    if (exists(id))
+      $gameVariables.setValue(id, $gameVariables.value(id) + amount);
+  });
+
+const addAmount = amountAdder(() => state.selection);
+
+const favourites = () => favouriteIds($dataSystem.variables.length);
+
+const currentFavourite = () =>
+  shownFavourite(favourites(), state.favouriteSelection);
+
+const addFavouriteAmount = amountAdder(currentFavourite);
+
+const scrollFavourites: ScrollHandler = (direction) => {
+  state.favouriteSelection = scrollFavourite(
+    favourites(),
+    state.favouriteSelection,
+    direction,
+  );
+  SoundManager.playSystemSound(0);
+  updateMenu();
+};
+
+function toggleStar(id: number): void {
+  if (!exists(id)) {
+    SoundManager.playBuzzer();
+    return;
+  }
+  const ids = favourites();
+  const on = !ids.includes(id);
+  if (!on && currentFavourite() === id) {
+    state.favouriteSelection = favouriteAfterRemoval(ids, id);
+  }
+  setFavourites(toggleFavourite(ids, id));
+  playToggleSound(on);
+  updateMenu();
+}
+
+function toggleFavouritesSection(): void {
+  toggleFavouritesCollapsed();
+  SoundManager.playSystemSound(0);
+  updateMenu();
+}
 
 function setTypedValue(id: number, text: string): void {
   if (!exists(id)) return;
@@ -282,21 +341,66 @@ function renderSelector(
   return shown;
 }
 
-function renderValue(ui: MenuBuilder, id: number): void {
+// `inputKey` differs per section, so each one keeps its own typed draft even
+// when both show the same variable.
+function renderValue(
+  ui: MenuBuilder,
+  id: number,
+  inputKey: string,
+  onScroll: ScrollHandler,
+  mouseOnly = false,
+): void {
   const value: unknown = $gameVariables.value(id);
   const isNumeric = typeof value === 'number';
   if (exists(id) && (isNumeric || typeof value === 'string')) {
     // ←/→ are hidden for strings — "abc" + 10 would corrupt the value
     ui.valueInput(
       String(value),
-      `variable:${id}`,
+      `${inputKey}:${id}`,
       (text) => setTypedValue(id, text),
-      addAmount,
-      { showArrows: isNumeric },
+      onScroll,
+      { showArrows: isNumeric, mouseOnly },
     );
     return;
   }
-  ui.scrollSelector(readOnlyLabel(value), addAmount, { showArrows: false });
+  ui.scrollSelector(readOnlyLabel(value), onScroll, { showArrows: false });
+}
+
+// Takes no keys: the rows above use all of them up to 9, and four more
+// (selector + value) would not fit.
+function renderFavourites(ui: MenuBuilder): void {
+  const ids = favourites();
+  const collapsed = favouritesCollapsed();
+  const id = currentFavourite();
+  const side =
+    collapsed || !id
+      ? String(ids.length)
+      : `${ids.indexOf(id) + 1}/${ids.length}`;
+  ui.title('Favourites', side, {
+    collapse: { collapsed, onToggle: toggleFavouritesSection },
+    actions:
+      collapsed || !id
+        ? []
+        : [
+            {
+              icon: ICON_STAR_FILLED,
+              title: 'Remove from favourites',
+              active: true,
+              onClick: () => toggleStar(id),
+            },
+          ],
+  });
+  if (collapsed) return;
+  if (!id) {
+    ui.description('No favourites – mark a variable with ☆ above');
+    return;
+  }
+  const entry = entries()[id];
+  ui.scrollSelector(escapeHtml(entry?.label ?? 'NULL'), scrollFavourites, {
+    selectable: true,
+    mouseOnly: true,
+  });
+  renderValue(ui, id, 'favouriteVariable', addFavouriteAmount, true);
 }
 
 function renderNameEditing(
@@ -390,6 +494,9 @@ export default defineFeature({
   migrateV1: (v1) =>
     renameV1Keys<typeof state>(v1, { selection: 'variableSelection' }),
   onStateRestored(restored) {
+    if (!Number.isInteger(restored.favouriteSelection)) {
+      restored.favouriteSelection = 0;
+    }
     restored.filter = normalizeFilter(restored.filter);
     // an open panel holds the previous save's filter
     closeFilterPanel();
@@ -415,10 +522,22 @@ export default defineFeature({
           0,
         );
 
+        const favourite = favourites().includes(id);
+
         amountSelector(ui);
         ui.searchInput('Search variables...', SEARCH_KEY, jumpToFirstMatch);
         ui.title('Variable', `${index}/${total}`, {
           actions: [
+            {
+              icon: favourite ? ICON_STAR_FILLED : ICON_STAR,
+              title: favourite ? 'Remove from favourites' : 'Add to favourites',
+              active: favourite,
+              onClick: () => {
+                // the selection can sit on a variable the filters hide (NULL)
+                if (isShown(entries()[id] ?? null)) toggleStar(id);
+                else SoundManager.playBuzzer();
+              },
+            },
             {
               icon: ICON_FILTER,
               title: 'Filters',
@@ -434,11 +553,13 @@ export default defineFeature({
           ],
         });
         const entry = renderSelector(ui, id, total);
-        if (editingNames) renderNameEditing(ui, id, entry);
-        else if (entry) renderValue(ui, id);
-        else {
-          ui.scrollSelector('NULL', addAmount, { showArrows: false });
+        if (editingNames) {
+          renderNameEditing(ui, id, entry);
+          return;
         }
+        if (entry) renderValue(ui, id, 'variable', addAmount);
+        else ui.scrollSelector('NULL', addAmount, { showArrows: false });
+        renderFavourites(ui);
       },
     },
   ],

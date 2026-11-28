@@ -32,19 +32,20 @@ function wrapWords(el: HTMLElement): void {
   }
 }
 
+/** `null` keys: the arrows are clicked only. */
 export function bindArrows(
   leftButton: HTMLElement,
   rightButton: HTMLElement,
-  key1: ActionKey,
-  key2: ActionKey,
+  key1: ActionKey | null,
+  key2: ActionKey | null,
   scrollHandler: ScrollHandler,
 ): void {
-  leftButton.innerHTML = '←' + keyHint(key1);
-  rightButton.innerHTML = keyHint(key2) + '→';
+  leftButton.innerHTML = '←' + (key1 === null ? '' : keyHint(key1));
+  rightButton.innerHTML = (key2 === null ? '' : keyHint(key2)) + '→';
   leftButton.addEventListener('mousedown', scrollHandler.bind(null, 'left'));
   rightButton.addEventListener('mousedown', scrollHandler.bind(null, 'right'));
-  bindKey(key1, scrollHandler.bind(null, 'left'));
-  bindKey(key2, scrollHandler.bind(null, 'right'));
+  if (key1 !== null) bindKey(key1, scrollHandler.bind(null, 'left'));
+  if (key2 !== null) bindKey(key2, scrollHandler.bind(null, 'right'));
 }
 
 export type ArrowRow = {
@@ -76,8 +77,8 @@ export function appendArrowRow(): ArrowRow {
 
 export function appendScrollSelector(
   text: string | number,
-  key1: ActionKey,
-  key2: ActionKey,
+  key1: ActionKey | null,
+  key2: ActionKey | null,
   scrollHandler: ScrollHandler,
   selectable?: boolean,
   showArrows = true,

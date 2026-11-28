@@ -116,8 +116,14 @@ describe('Variables filter in saves (per save)', () => {
   it('a save without `filter` (older plugin version) gets the default filter', () => {
     expect(restore({ selection: 8 })).toEqual({
       selection: 8,
+      favouriteSelection: 0,
       filter: defaultFilter,
     });
+  });
+
+  it('a non-integer `favouriteSelection` falls back to the first favourite', () => {
+    expect(restore({ favouriteSelection: 2.5 }).favouriteSelection).toBe(0);
+    expect(restore({ favouriteSelection: 7 }).favouriteSelection).toBe(7);
   });
 
   it('a broken `filter` falls back to the defaults', () => {

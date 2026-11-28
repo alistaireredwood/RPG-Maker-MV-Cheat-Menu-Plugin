@@ -21,6 +21,14 @@ export const ICON_EDIT = svgIcon(
   '<path d="M11 2.5 13.5 5 6 12.5 3 13l.5-3Z"/><path d="M9.5 4 12 6.5"/>',
 );
 
+const STAR = 'M8 1.8 9.9 5.7l4.2.6-3 3 .7 4.2L8 11.5l-3.8 2 .7-4.2-3-3 4.2-.6Z';
+
+export const ICON_STAR = svgIcon(`<path d="${STAR}"/>`);
+
+export const ICON_STAR_FILLED = svgIcon(
+  `<path d="${STAR}" fill="currentColor"/>`,
+);
+
 export const ICON_CHEVRON_LEFT = svgIcon('<path d="M10 3.5 5.5 8l4.5 4.5"/>');
 
 export const ICON_INFO = svgIcon(

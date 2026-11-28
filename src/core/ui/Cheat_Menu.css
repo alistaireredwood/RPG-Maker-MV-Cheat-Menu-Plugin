@@ -314,12 +314,32 @@
   vertical-align: top;
 }
 
+.cheat-menu-title-toggle {
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  border: none;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.cheat-menu-title-toggle:hover {
+  color: var(--cm-cyan);
+}
+
 .cheat-menu-title-side {
   padding-right: 0;
   text-align: right;
   text-transform: none;
   letter-spacing: normal;
   font-weight: normal;
+}
+
+.cheat-menu-title-side-wide {
+  width: auto;
+  max-width: none;
 }
 
 .cheat-menu-title-action {

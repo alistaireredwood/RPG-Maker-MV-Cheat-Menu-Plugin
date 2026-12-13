@@ -11,4 +11,4 @@ Types: feature, fix, chore, refactor, test
 Conventional Commits: <type>(<scope>): <description in the imperative mood>
 Description in English, lowercase, no trailing period, e.g. fix(popout): open the window in the NW.js of MV
 Types: feat, fix, chore, refactor, test (feat in commits, feature in branches)
-Scope: optional, the name of the changed area, e.g. popout, game, scripts, variables-filters
+Scope: the name of the changed area, e.g. popout, game, scripts, git-conventions. Leave it out only when the change has no single area

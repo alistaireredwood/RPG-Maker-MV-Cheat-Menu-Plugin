@@ -85,7 +85,7 @@ export const SNIPPET_GROUPS: readonly SnippetGroup[] = [
 ];
 
 export function insertSnippet(script: string, code: string): string {
-  const kept = script.trimEnd();
+  const kept = script.replace(/\s+$/, '');
   return kept === '' ? code : `${kept}\n${code}`;
 }
 

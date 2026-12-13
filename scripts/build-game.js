@@ -102,7 +102,7 @@ if (hasScript) {
     root: gameDir,
     logLevel: 'warn',
     build: {
-      target: 'chrome66',
+      target: 'chrome65',
       outDir: pluginsDir,
       emptyOutDir: false,
       lib: {

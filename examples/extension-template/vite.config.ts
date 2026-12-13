@@ -6,7 +6,7 @@ const PLUGIN_FILE = 'Cheat_Menu.example.js';
 
 export default defineConfig({
   build: {
-    target: 'chrome66',
+    target: 'chrome65',
     outDir: 'dist',
     emptyOutDir: true,
     lib: {

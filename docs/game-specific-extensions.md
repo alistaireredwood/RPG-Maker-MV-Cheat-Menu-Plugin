@@ -125,7 +125,7 @@ The typings are bundled with plain rolldown + `rolldown-plugin-dts` rather than 
 The template shows the expected output:
 
 - an IIFE, because RPG Maker loads plugins as classic `<script>`s and an IIFE keeps every top-level name out of `window`;
-- the same target as Cheat Menu (`chrome66`), for the same reason: MV 1.6's NW.js and no polyfills;
+- the same target as Cheat Menu (`chrome65`), for the same reason: MV 1.6's NW.js and no polyfills;
 - a file name of `Cheat_Menu.<name>.js`, because the file name becomes the plugin name in `plugins.js` and the `Cheat_Menu.` prefix is how the patcher finds it.
 
 Inside this repo, extensions live in `extensions/<name>/` (git-ignored except its README and `tsconfig.base.json`) and `pnpm build:game <name>` (`scripts/build-game.js`) produces the same output without a per-extension Vite config:

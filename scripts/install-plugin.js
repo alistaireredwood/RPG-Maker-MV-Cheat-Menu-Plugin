@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync } from 'fs';
+import { copyFileSync, existsSync, readdirSync, readFileSync } from 'fs';
 import { dirname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -29,3 +29,12 @@ for (const file of readdirSync(builtDir)) {
   console.log(`✓ ${file}`);
 }
 console.log(`installed in ${resolve(jsDir, 'plugins')}`);
+
+const enabledEntry =
+  /["']?name["']?\s*:\s*["']Cheat_Menu["']\s*,\s*["']?status["']?\s*:\s*true/;
+const pluginsFile = resolve(jsDir, 'plugins.js');
+if (!enabledEntry.test(readFileSync(pluginsFile, 'utf8'))) {
+  console.warn(
+    `⚠ the game will not load the plugin: no enabled Cheat_Menu entry in ${pluginsFile}; run the patcher or turn it on in the Plugin Manager`,
+  );
+}

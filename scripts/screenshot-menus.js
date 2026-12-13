@@ -9,6 +9,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { clearTimeout, setTimeout } from 'timers';
 import { setTimeout as sleep } from 'timers/promises';
 import { pathToFileURL } from 'url';
 import { parseArgs } from 'util';
@@ -71,6 +72,9 @@ const MENUS = {
   evaluate: 'Evaluate',
 };
 
+const SEND_TIMEOUT_MS = 60_000;
+const CONNECTION_LOST = 'the connection to Chrome is closed';
+
 const VARIABLE_ACTIONS = { favourite: 0, filters: 1, rename: 2 };
 
 const profile = mkdtempSync(join(tmpdir(), 'cheat-menu-screenshots-'));
@@ -128,25 +132,49 @@ async function connect() {
     socket.addEventListener('open', done);
     socket.addEventListener('error', failed);
   });
+  socket.addEventListener('close', () => {
+    for (const { method, failed } of pending.values()) {
+      failed(new Error(`${method}: ${CONNECTION_LOST}`));
+    }
+    pending.clear();
+  });
   socket.addEventListener('message', ({ data }) => {
     const message = JSON.parse(data);
     if (message.id) {
-      pending.get(message.id)?.(message);
-      pending.delete(message.id);
+      pending.get(message.id)?.settle(message);
     } else {
       listeners.forEach((listener) => listener(message));
     }
   });
 }
 
-const send = (method, params = {}) =>
-  new Promise((done, failed) => {
-    const id = ++lastId;
-    pending.set(id, ({ result, error }) =>
-      error ? failed(new Error(`${method}: ${error.message}`)) : done(result),
-    );
-    socket.send(JSON.stringify({ id, method, params }));
-  });
+async function send(method, params = {}) {
+  if (socket.readyState !== WebSocket.OPEN) {
+    throw new Error(`${method}: ${CONNECTION_LOST}`);
+  }
+  const id = ++lastId;
+  let timer;
+  try {
+    return await new Promise((done, failed) => {
+      timer = setTimeout(
+        () => failed(new Error(`${method}: no answer from Chrome`)),
+        SEND_TIMEOUT_MS,
+      );
+      const settle = ({ result, error }) =>
+        error ? failed(new Error(`${method}: ${error.message}`)) : done(result);
+      pending.set(id, { method, failed, settle });
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  } finally {
+    clearTimeout(timer);
+    pending.delete(id);
+  }
+}
+
+// For event listeners: nothing awaits them, and an unhandled rejection would
+// end the process before shutdown() removes the profile.
+const sendFromListener = (method, params) =>
+  void send(method, params).catch((e) => console.error(`✗ ${e.message}`));
 
 async function evaluate(expression) {
   const { result, exceptionDetails } = await send('Runtime.evaluate', {
@@ -171,11 +199,20 @@ function logPageErrors(message) {
   }
 }
 
+function answerDialogs({ method, params }) {
+  if (method !== 'Page.javascriptDialogOpening') return;
+  console.log(`page ${params.type}: ${params.message}`);
+  sendFromListener('Page.handleJavaScriptDialog', {
+    accept: true,
+    promptText: params.defaultPrompt,
+  });
+}
+
 async function replaceStylesheet(file) {
   const body = readFileSync(file).toString('base64');
   listeners.push(({ method, params }) => {
     if (method !== 'Fetch.requestPaused') return;
-    void send('Fetch.fulfillRequest', {
+    sendFromListener('Fetch.fulfillRequest', {
       requestId: params.requestId,
       responseCode: 200,
       responseHeaders: [{ name: 'Content-Type', value: 'text/css' }],
@@ -364,7 +401,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
 
   await connect();
-  listeners.push(logPageErrors);
+  listeners.push(logPageErrors, answerDialogs);
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', {
@@ -383,6 +420,11 @@ async function main() {
   await startGame();
   await pressKey('1');
   await sleep(500);
+  if (!(await evaluate(`!!document.getElementById('cheat-menu')`))) {
+    throw new Error(
+      'the menu did not open: check that the plugin is installed and has an enabled Cheat_Menu entry in plugins.js',
+    );
+  }
   await press('.cheat-menu-back-button');
   await sleep(300);
   await evaluate(`[...document.querySelectorAll('.cheat-menu-group-header')]
@@ -397,10 +439,13 @@ async function main() {
   }
 }
 
+const chromeExited = () =>
+  chrome.exitCode !== null || chrome.signalCode !== null;
+
 let shuttingDown = null;
 function shutdown() {
   shuttingDown ??= (async () => {
-    if (!chromeError && chrome.exitCode === null) {
+    if (!chromeError && !chromeExited()) {
       const exited = new Promise((done) => chrome.once('exit', done));
       if (socket?.readyState === WebSocket.OPEN) {
         send('Browser.close').catch(() => {});
@@ -408,7 +453,7 @@ function shutdown() {
         chrome.kill();
       }
       await Promise.race([exited, sleep(5000)]);
-      if (chrome.exitCode === null) chrome.kill();
+      if (!chromeExited()) chrome.kill();
     }
     // Chrome keeps the profile locked until its last process is gone
     rmSync(profile, {

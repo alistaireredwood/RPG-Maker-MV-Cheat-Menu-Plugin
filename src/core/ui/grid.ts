@@ -70,6 +70,14 @@ const rerender = (sound: number, change: () => void) => () => {
   updateMenu();
 };
 
+// A moved row can leave the visible part of a scrolled menu.
+const moveRow = (id: string, direction: 'up' | 'down') => () => {
+  rerender(0, () => moveMenu(id, direction))();
+  getOverlay()
+    .querySelector(`[data-focus-key="${direction}:${id}"]`)
+    ?.scrollIntoView({ block: 'nearest' });
+};
+
 function groupHeader(group: LayoutGroup): HTMLButtonElement {
   const arrow = group.collapsed ? '▸' : '▾';
   return button(
@@ -116,7 +124,7 @@ function editRows(group: LayoutGroup): HTMLElement {
       'cheat-menu-layout-button',
       '↑',
       `up:${id}`,
-      rerender(0, () => moveMenu(id, 'up')),
+      moveRow(id, 'up'),
       'Move up',
     );
     up.disabled = idx === 0;
@@ -124,7 +132,7 @@ function editRows(group: LayoutGroup): HTMLElement {
       'cheat-menu-layout-button',
       '↓',
       `down:${id}`,
-      rerender(0, () => moveMenu(id, 'down')),
+      moveRow(id, 'down'),
       'Move down',
     );
     down.disabled = idx === group.ids.length - 1;
@@ -179,7 +187,7 @@ function restoreFocus(container: HTMLElement): void {
     buttons.find((b) => b.dataset.focusKey === focusKey) ??
     buttons.find((b) => b.classList.contains('cheat-menu-grid-button')) ??
     buttons[0];
-  target?.focus();
+  target?.focus({ preventScroll: true });
 }
 
 export function renderMainMenuGrid(): void {

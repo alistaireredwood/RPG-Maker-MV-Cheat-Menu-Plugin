@@ -63,7 +63,7 @@ export function appendCodeInput(
   const active = widgetState.activeCodeInput;
   if (active?.key === inputKey) {
     getMenuWindow().requestAnimationFrame(() => {
-      textarea.focus();
+      textarea.focus({ preventScroll: true });
       const pos = Math.min(active.caret, textarea.value.length);
       textarea.setSelectionRange(pos, pos);
       textarea.scrollTop = active.scroll;

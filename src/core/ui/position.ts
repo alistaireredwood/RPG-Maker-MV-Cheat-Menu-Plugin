@@ -1,6 +1,6 @@
 import { KEYS } from '@src/core/input/keymap.ts';
 import { store } from '@src/core/store.ts';
-import { getIndicator, getOverlay } from './dom.ts';
+import { getIndicator, getPanel } from './dom.ts';
 
 const POSITIONS: [string, string, string, string][] = [
   // [left, top, right, bottom]
@@ -18,26 +18,26 @@ export function cyclePosition(): void {
 
 export function positionMenu(): void {
   const pos = POSITIONS[store.position] ?? POSITIONS[1];
-  const overlay = getOverlay();
+  const panel = getPanel();
   const indicator = getIndicator();
 
   if (store.isPoppedOut) {
     // the pop-out window lays the overlay out via .cheat-menu-popout CSS
-    overlay.style.left =
-      overlay.style.top =
-      overlay.style.right =
-      overlay.style.bottom =
+    panel.style.left =
+      panel.style.top =
+      panel.style.right =
+      panel.style.bottom =
         '';
-    overlay.style.transform = '';
+    panel.style.transform = '';
     if (indicator) indicator.style.display = 'none';
     return;
   }
 
-  overlay.style.left = pos[0];
-  overlay.style.top = pos[1];
-  overlay.style.right = pos[2];
-  overlay.style.bottom = pos[3];
-  overlay.style.transform = store.position === 0 ? 'translate(-50%, -50%)' : '';
+  panel.style.left = pos[0];
+  panel.style.top = pos[1];
+  panel.style.right = pos[2];
+  panel.style.bottom = pos[3];
+  panel.style.transform = store.position === 0 ? 'translate(-50%, -50%)' : '';
 
   if (indicator) {
     indicator.style.left = pos[0];

@@ -6,7 +6,8 @@ export type CodeInputFocus = { key: string; caret: number; scroll: number };
 
 export const widgetState = {
   searchKeywords: {} as Record<string, string>,
-  activeSearchKey: null as string | null,
+  /** the search or Amount field to focus again after a re-render */
+  activeFieldKey: null as string | null,
 
   /** typed-but-not-applied text of value inputs, keyed by `inputKey` */
   valueInputDrafts: {} as Record<string, ValueInputDraft>,
@@ -14,6 +15,18 @@ export const widgetState = {
 
   activeCodeInput: null as CodeInputFocus | null,
 };
+
+// Each clears the other: a field clicked before the previous one got its focus
+// back after a re-render gets no blur from it, and two would stay active.
+export function activateField(key: string): void {
+  widgetState.activeFieldKey = key;
+  widgetState.activeValueInputKey = null;
+}
+
+export function activateValueInput(key: string): void {
+  widgetState.activeValueInputKey = key;
+  widgetState.activeFieldKey = null;
+}
 
 const renderedValueInputs = new Set<string>();
 

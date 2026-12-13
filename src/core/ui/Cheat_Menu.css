@@ -37,7 +37,11 @@
 
 #cheat-menu {
   position: fixed;
+  box-sizing: border-box;
   min-width: 320px;
+  max-height: calc(100% - 10px);
+  overflow-x: hidden;
+  overflow-y: auto;
   z-index: 1000;
   background: var(--cm-bg);
   border: 1px solid var(--cm-border);
@@ -50,7 +54,24 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
   padding: 8px 12px 12px;
+}
+
+#cheat-menu > table {
+  width: 100%;
   border-spacing: 0;
+}
+
+#cheat-menu::-webkit-scrollbar {
+  width: 8px;
+}
+
+#cheat-menu::-webkit-scrollbar-thumb {
+  background: var(--cm-border);
+  border-radius: var(--cm-radius);
+}
+
+#cheat-menu::-webkit-scrollbar-thumb:hover {
+  background: var(--cm-dim);
 }
 
 #cheat-menu-indicator {
@@ -800,13 +821,13 @@
 body.cheat-menu-popout {
   margin: 0;
   background: #090e16;
-  overflow-y: auto;
+  overflow: hidden;
 }
 
 body.cheat-menu-popout #cheat-menu {
   position: static;
   width: 100%;
-  box-sizing: border-box;
+  max-height: 100vh;
   border-radius: 0;
   box-shadow: none;
 }

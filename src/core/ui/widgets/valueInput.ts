@@ -3,6 +3,7 @@ import { getOverlay } from '@src/core/ui/dom.ts';
 import { getMenuWindow } from '@src/core/ui/popout.ts';
 import { isUpdatingMenu, updateMenu } from '@src/core/ui/render.ts';
 import {
+  activateValueInput,
   markValueInputRendered,
   widgetState,
 } from '@src/core/ui/widgetState.ts';
@@ -78,7 +79,7 @@ function createValueInput(field: ValueField): HTMLInputElement {
   input.addEventListener('mousedown', (e) => e.stopPropagation());
 
   input.addEventListener('focus', () => {
-    widgetState.activeValueInputKey = inputKey;
+    activateValueInput(inputKey);
   });
 
   input.addEventListener('blur', () => {
@@ -121,7 +122,9 @@ function createValueInput(field: ValueField): HTMLInputElement {
 
   if (widgetState.activeValueInputKey === inputKey) {
     getMenuWindow().requestAnimationFrame(() => {
-      input.focus();
+      // the user may have moved to another field since the render
+      if (widgetState.activeValueInputKey !== inputKey) return;
+      input.focus({ preventScroll: true });
       const pos = Math.min(
         draft?.caret ?? input.value.length,
         input.value.length,

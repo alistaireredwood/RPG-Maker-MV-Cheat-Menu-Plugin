@@ -9,12 +9,15 @@ import {
   type ScrollHandler,
 } from '@src/core/ui/widgets/scrollSelector.ts';
 import { appendTitle } from '@src/core/ui/widgets/text.ts';
+import { activateField, widgetState } from '@src/core/ui/widgetState.ts';
 import {
   AMOUNTS,
   amountInput,
   currentAmount,
   sharedState,
 } from '@src/shared/state.ts';
+
+const FIELD_KEY = 'amount';
 
 /**
  * Preset index an arrow press snaps a typed amount to: the next preset *in
@@ -102,6 +105,11 @@ export function appendAmountSelection(key1: ActionKey, key2: ActionKey): void {
     right: rightButton,
   } = appendArrowRow();
 
+  // a field left without a blur can still hold an emptied text
+  if (widgetState.activeFieldKey !== FIELD_KEY && amountInput.custom === null) {
+    amountInput.text = null;
+  }
+
   const input = document.createElement('input');
   input.type = 'text';
   input.inputMode = 'numeric';
@@ -140,12 +148,14 @@ export function appendAmountSelection(key1: ActionKey, key2: ActionKey): void {
   });
 
   input.addEventListener('focus', () => {
-    amountInput.focused = true;
+    activateField(FIELD_KEY);
   });
 
   input.addEventListener('blur', () => {
     if (!isUpdatingMenu()) {
-      amountInput.focused = false;
+      if (widgetState.activeFieldKey === FIELD_KEY) {
+        widgetState.activeFieldKey = null;
+      }
       if (amountInput.custom === null) {
         amountInput.text = null;
       }
@@ -166,9 +176,11 @@ export function appendAmountSelection(key1: ActionKey, key2: ActionKey): void {
 
   cell.appendChild(input);
 
-  if (amountInput.focused) {
+  if (widgetState.activeFieldKey === FIELD_KEY) {
     getMenuWindow().requestAnimationFrame(() => {
-      input.focus();
+      // the user may have moved to another field since the render
+      if (widgetState.activeFieldKey !== FIELD_KEY) return;
+      input.focus({ preventScroll: true });
       const len = input.value.length;
       input.setSelectionRange(len, len);
     });

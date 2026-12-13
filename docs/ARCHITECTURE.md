@@ -61,6 +61,7 @@ app ──► features/<name>/index.ts ──► shared ──► core
 | `onSave` | right before state is written into the save | flushing runtime data into `state` |
 
 - **Restoring is lazy**: state is restored on the first menu open after a new game or a load, not when the load happens. Why: game objects (`$gameActors`, `$gamePlayer`, …) only exist once a game is running. So never assume restored state in `onInit`, `onNewGame` or `onLoad`.
+- **A patch that must work before the menu is opened** (forced states: the engine would erase them first) reads its slice with `readSavedSlice(id)` (`core/session.ts`) on first use, once per `$gameSystem` object, and validates it.
 - **A save never touches data the menu didn't restore.** If the menu wasn't opened since the last load, nothing is written, so the loaded data stays as it was.
 - **Isolation:** a throwing hook is logged and skipped, and the other features still run. A hook must not rely on another feature's hook having run.
 

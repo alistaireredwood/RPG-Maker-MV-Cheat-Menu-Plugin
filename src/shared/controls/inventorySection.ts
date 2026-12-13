@@ -9,6 +9,7 @@ import { appendSearchInput } from '@src/core/ui/widgets/searchInput.ts';
 import { appendTitle } from '@src/core/ui/widgets/text.ts';
 import { appendValueInput } from '@src/core/ui/widgets/valueInput.ts';
 import { makeSetExact } from '@src/shared/game/numbers.ts';
+import { escapeHtml } from '@src/shared/html.ts';
 import { getIndexInfo, type Matcher } from './listSelector.ts';
 
 type RPGDataItem = { name?: string };
@@ -70,7 +71,13 @@ export function appendInventorySection(
     }
   }
 
-  appendScrollSelector(item?.name ?? '', key1, key2, config.scrollFn, true);
+  appendScrollSelector(
+    escapeHtml(item?.name ?? ''),
+    key1,
+    key2,
+    config.scrollFn,
+    true,
+  );
 
   if (item && typeof count === 'number') {
     appendValueInput(

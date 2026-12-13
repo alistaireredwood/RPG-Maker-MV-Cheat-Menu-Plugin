@@ -13,6 +13,12 @@ import {
 import { onOffLabel, playToggleSound } from '@src/shared/controls/status.ts';
 import { escapeHtml } from '@src/shared/html.ts';
 import { getSelectedActor } from '@src/shared/state.ts';
+import {
+  forceAddState,
+  installForcedStates,
+  snapshotForcedStates,
+  type SavedForcedStates,
+} from './forcedStates.ts';
 import { summarizeNames } from './states.ts';
 
 const SEARCH_KEY = 'state';
@@ -22,6 +28,7 @@ const state = {
   /** a state id; 0 or one no longer starred shows the first favourite */
   favouriteSelection: 0,
   activeOnly: false,
+  forcedStates: {} as SavedForcedStates,
 };
 
 const stateMatches: IdMatcher<DataState> = (item, keyword, id) => {
@@ -74,14 +81,6 @@ function clearSelectedActorStates(): void {
   updateMenu();
 }
 
-// addState() skips states the actor resists or a dead actor; a cheat
-// should apply them anyway
-function forceAddState(actor: Game_Actor, id: number): void {
-  if (!actor.isStateAffected(id)) actor.addNewState(id);
-  actor.resetStateCounts(id);
-  actor.refresh();
-}
-
 function toggleState(id: number): void {
   const actor = getSelectedActor();
   if (!actor || !$dataStates[id]) return;
@@ -124,6 +123,10 @@ const activeStateNames = (actor: Game_Actor): string[] =>
 export default defineFeature({
   id: 'clearStates',
   state,
+  onInit: installForcedStates,
+  onSave: () => {
+    state.forcedStates = snapshotForcedStates();
+  },
   menus: [
     {
       id: 'clearStates',

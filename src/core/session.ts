@@ -33,6 +33,17 @@ const loadSaved = () =>
   );
 
 /**
+ * A feature's slice as the current save holds it, also before the session is
+ * restored. For engine patches that must work before the menu is opened;
+ * everything else reads the live state. Unvalidated.
+ */
+export function readSavedSlice(
+  featureId: string,
+): Readonly<Record<string, unknown>> | undefined {
+  return loadSaved()?.[featureId] as Record<string, unknown> | undefined;
+}
+
+/**
  * Called lazily on the first menu open after a load / new game, when the
  * game objects already exist.
  */

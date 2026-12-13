@@ -14,10 +14,8 @@ import { onOffLabel, playToggleSound } from '@src/shared/controls/status.ts';
 import { escapeHtml } from '@src/shared/html.ts';
 import { getSelectedActor } from '@src/shared/state.ts';
 import {
-  clearForcedStates,
   forceAddState,
   installForcedStates,
-  restoreForcedStates,
   snapshotForcedStates,
   type SavedForcedStates,
 } from './forcedStates.ts';
@@ -126,9 +124,6 @@ export default defineFeature({
   id: 'clearStates',
   state,
   onInit: installForcedStates,
-  onNewGame: clearForcedStates,
-  onLoad: clearForcedStates,
-  onStateRestored: () => restoreForcedStates(state.forcedStates),
   onSave: () => {
     state.forcedStates = snapshotForcedStates();
   },

@@ -8,10 +8,8 @@ import {
   vi,
 } from 'vitest';
 import {
-  clearForcedStates,
   forceAddState,
   installForcedStates,
-  restoreForcedStates,
   snapshotForcedStates,
 } from './forcedStates.ts';
 
@@ -22,6 +20,9 @@ const BLIND = 5;
 class FakeActor {
   affected: number[] = [];
   resisted = [POISON, BLIND];
+  isActor() {
+    return true;
+  }
   actorId() {
     return 1;
   }
@@ -50,19 +51,29 @@ class FakeActor {
 }
 
 let actor: FakeActor;
+
+// new objects, like the engine creates for a new game or a load
+function startGame(forcedStates?: unknown, affected: number[] = []): void {
+  actor = new FakeActor();
+  actor.affected = affected;
+  vi.stubGlobal('$gameActors', {
+    _data: [null, actor],
+    actor: (id: number) => (id === 1 ? actor : null),
+  });
+  vi.stubGlobal('$gameSystem', {
+    CheatMenu: { version: 2, core: {}, clearStates: { forcedStates } },
+  });
+}
+
 const force = (id: number) => forceAddState(actor as unknown as Game_Actor, id);
 
 beforeAll(() => {
   vi.stubGlobal('Game_BattlerBase', FakeActor);
-  vi.stubGlobal('$gameActors', {
-    actor: (id: number) => (id === 1 ? actor : null),
-  });
   installForcedStates();
 });
 
 beforeEach(() => {
-  clearForcedStates();
-  actor = new FakeActor();
+  startGame();
 });
 
 afterAll(() => {
@@ -99,19 +110,38 @@ describe('forced states', () => {
     const saved = JSON.parse(JSON.stringify(snapshotForcedStates()));
     expect(saved).toEqual({ 1: [POISON] });
 
-    clearForcedStates();
-    actor = new FakeActor();
-    actor.affected = [POISON];
-    restoreForcedStates(saved);
+    startGame(saved, [POISON]);
+    actor.refresh();
+    expect(actor.affected).toEqual([POISON]);
+  });
+
+  it('does not reach the actors of another game', () => {
+    force(POISON);
+    startGame(undefined, [POISON]);
+    actor.refresh();
+    expect(actor.affected).toEqual([]);
+  });
+
+  it('covers a copy of the actor, which leaves the record alone', () => {
+    force(POISON);
+    const copy = new FakeActor();
+    copy.affected = [POISON];
+    copy.refresh();
+    expect(copy.affected).toEqual([POISON]);
+
+    copy.removeState(POISON);
+    expect(copy.isStateResist(POISON)).toBe(true);
     actor.refresh();
     expect(actor.affected).toEqual([POISON]);
   });
 
   it('ignores malformed and outdated records', () => {
     for (const saved of [null, 'x', { 1: 'x' }, { 9: [POISON] }]) {
-      expect(() => restoreForcedStates(saved)).not.toThrow();
+      startGame(saved);
+      expect(() => actor.refresh()).not.toThrow();
+      expect(snapshotForcedStates()).toEqual({});
     }
-    restoreForcedStates({ 1: [POISON] });
+    startGame({ 1: [POISON] });
     expect(snapshotForcedStates()).toEqual({});
   });
 });

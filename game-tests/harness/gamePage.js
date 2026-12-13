@@ -5,10 +5,22 @@ import { connect, waitFor } from '../../scripts/lib/devtools.js';
 // Functions passed to call() / run() execute inside the game, in Chromium 65
 // for MV: no `?.`, `??` or newer built-ins there.
 
-const DATABASE = ['$dataActors', '$dataItems', '$dataStates', '$dataSystem'];
+const DATABASE = [
+  '$dataActors',
+  '$dataItems',
+  '$dataStates',
+  '$dataSystem',
+  '$dataTroops',
+];
 
 function installPageHelpers() {
-  const all = (selector) => [...document.querySelectorAll(selector)];
+  // the pop-out moves this very element into the document of another window
+  let lastPanel = null;
+  const panel = () => {
+    lastPanel = document.getElementById('cheat-menu') || lastPanel;
+    return lastPanel;
+  };
+  const all = (selector) => [...panel().querySelectorAll(selector)];
   const withoutKeys = (element) => {
     const copy = element.cloneNode(true);
     copy
@@ -20,7 +32,7 @@ function installPageHelpers() {
     element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
     element.click();
   };
-  window.cheatMenuTest = { all, withoutKeys, click, database: {} };
+  window.cheatMenuTest = { panel, all, withoutKeys, click, database: {} };
 }
 
 /** Drives the plugin in a running game, the way a player would. */
@@ -55,14 +67,27 @@ export async function openGamePage(url) {
       15_000,
     );
 
-  const isMenuOpen = () => evaluate(`!!document.getElementById('cheat-menu')`);
+  const isMenuOpen = () =>
+    call(() => {
+      const panel = window.cheatMenuTest.panel();
+      return !!panel && panel.isConnected;
+    });
 
   const key = (name) =>
     call((key) => {
-      window.dispatchEvent(
+      const panel = window.cheatMenuTest.panel();
+      const target =
+        panel && panel.isConnected ? panel.ownerDocument.defaultView : window;
+      target.dispatchEvent(
         new KeyboardEvent('keydown', { key, bubbles: true }),
       );
     }, name);
+
+  // held for one poll, so the engine sees a new press every other time
+  const pressOk = () =>
+    call(() => {
+      Input._currentState.ok = !Input._currentState.ok && $gameMessage.isBusy();
+    });
 
   async function closeMenu() {
     if (await isMenuOpen()) await key('1');
@@ -86,6 +111,7 @@ export async function openGamePage(url) {
           else database[name] = JSON.stringify(window[name]);
         }
         DataManager.setupNewGame();
+        SceneManager.clearStack();
         SceneManager.goto(Scene_Map);
       }, DATABASE);
       await waitForMap();
@@ -105,6 +131,43 @@ export async function openGamePage(url) {
       });
       await waitForMap();
     },
+
+    /** A battle against two enemies, up to the first command. */
+    async startBattle() {
+      await closeMenu();
+      await call(() => {
+        const member = { enemyId: 1, x: 300, y: 400, hidden: false };
+        $dataTroops[1].members = [member, Object.assign({}, member)];
+        $dataTroops[1].pages = [];
+        BattleManager.setup(1, true, false);
+        SceneManager.push(Scene_Battle);
+      });
+      await waitFor(
+        'the battle',
+        async () => {
+          await pressOk();
+          return evaluate(
+            `SceneManager._scene.constructor.name === 'Scene_Battle' &&
+              BattleManager.isInputting()`,
+          );
+        },
+        15_000,
+      );
+    },
+
+    /** Confirms the messages at the end of a battle. */
+    finishBattle: () =>
+      waitFor(
+        'the map after the battle',
+        async () => {
+          await pressOk();
+          return evaluate(
+            `SceneManager._scene.constructor.name === 'Scene_Map' &&
+              SceneManager._scene.isActive() && !$gameParty.inBattle()`,
+          );
+        },
+        15_000,
+      ),
 
     /** Without a name: the main menu, with every group expanded. */
     async openMenu(name = null) {
@@ -132,7 +195,7 @@ export async function openGamePage(url) {
           .map((b) => b.textContent),
       ),
 
-    text: () => call(() => document.getElementById('cheat-menu').textContent),
+    text: () => call(() => window.cheatMenuTest.panel().textContent),
 
     /** What the "← value →" rows show. */
     selectors: () =>
@@ -155,7 +218,7 @@ export async function openGamePage(url) {
         return withoutKeys(row.querySelector('.cheat-menu-status'));
       }, label),
 
-    /** Presses the button of a "label  [button]" row, or a button by its text. */
+    /** Presses a "label  [button]" row, a button by its text or an icon by its title. */
     press: (label) =>
       call((label) => {
         const { all, click, withoutKeys } = window.cheatMenuTest;
@@ -164,7 +227,9 @@ export async function openGamePage(url) {
         );
         const target = row
           ? row.querySelector('.cheat-menu-buttons')
-          : all('.cheat-menu-row-button').find((b) => withoutKeys(b) === label);
+          : all('.cheat-menu-row-button').find(
+              (b) => withoutKeys(b) === label,
+            ) || all('.cheat-menu-title-action').find((b) => b.title === label);
         if (!target) throw Error(`nothing to press called "${label}"`);
         click(target);
       }, label),
@@ -173,9 +238,7 @@ export async function openGamePage(url) {
     type: (selector, text, { index = 0, enter = false } = {}) =>
       call(
         (selector, text, index, enter) => {
-          const field = window.cheatMenuTest.all(`#cheat-menu ${selector}`)[
-            index
-          ];
+          const field = window.cheatMenuTest.all(selector)[index];
           if (!field) throw Error(`no ${selector} in the menu`);
           field.focus();
           field.value = text;

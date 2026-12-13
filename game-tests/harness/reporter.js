@@ -39,14 +39,20 @@ export default class CompactReporter {
       failures.set(text, failure);
     };
 
+    const skipped = new Map();
     let passed = 0;
     let failed = 0;
     for (const module of modules) {
       const game = module.project.name;
       for (const error of module.errors()) add(describeError(error), game);
       for (const test of module.children.allTests()) {
-        const { state, errors } = test.result();
+        const { state, errors, note } = test.result();
         if (state === 'passed') passed++;
+        // without a note it was only filtered out (-t)
+        if (state === 'skipped' && note) {
+          const key = `[${game}] ${note}`;
+          skipped.set(key, (skipped.get(key) ?? 0) + 1);
+        }
         if (state !== 'failed') continue;
         failed++;
         add(
@@ -62,6 +68,9 @@ export default class CompactReporter {
     for (const [text, { games, screenshots }] of failures) {
       console.log(`✗ [${games.join(', ')}] ${text}`);
       if (screenshots.length > 0) console.log(`  ${screenshots[0]}`);
+    }
+    for (const [reason, count] of skipped) {
+      console.log(`- ${count} skipped ${reason}`);
     }
     const games = new Set(modules.map((module) => module.project.name));
     const seconds = Math.round((Date.now() - this.startedAt) / 1000);

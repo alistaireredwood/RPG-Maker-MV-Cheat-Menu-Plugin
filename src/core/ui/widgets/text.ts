@@ -43,6 +43,16 @@ export function appendTitle(
   }
 }
 
+// Not `click`: a re-render between press and release (the 1 s refresh, or a
+// focused input's blur) replaces the button, and the click is lost.
+function onPress(button: HTMLButtonElement, handler: () => void): void {
+  button.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    handler();
+  });
+}
+
 // Mouse only, like the pop-out button: an action key here would shift the
 // keys of every row below whenever a menu adds or removes an icon.
 function createTitleAction(action: TitleAction): HTMLButtonElement {
@@ -54,10 +64,7 @@ function createTitleAction(action: TitleAction): HTMLButtonElement {
   button.title = action.title;
   button.innerHTML = action.icon;
   button.tabIndex = -1;
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    action.onClick();
-  });
+  onPress(button, action.onClick);
   return button;
 }
 
@@ -71,10 +78,7 @@ function createCollapseToggle(
   button.title = collapse.collapsed ? 'Expand' : 'Collapse';
   button.innerHTML = `${collapse.collapsed ? '▸' : '▾'} ${title}`;
   button.tabIndex = -1;
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    collapse.onToggle();
-  });
+  onPress(button, collapse.onToggle);
   return button;
 }
 

@@ -18,10 +18,8 @@ import {
 } from '@src/shared/favourites.ts';
 
 export type Favourites = {
-  ids: () => number[];
   /** the id the section shows; 0 when the list is empty */
   current: () => number;
-  isFavourite: (id: number) => boolean;
   /** for the section's ←/→ */
   scroll: ScrollHandler;
   /** the star in the main list's title */
@@ -51,7 +49,6 @@ export function makeFavourites(config: {
 
   const ids = () => normalizeFavourites(pref.get().ids, config.count());
   const current = () => shownFavourite(ids(), config.getSelection());
-  const isFavourite = (id: number) => ids().includes(id);
 
   function toggle(id: number): void {
     const list = ids();
@@ -60,11 +57,17 @@ export function makeFavourites(config: {
       SoundManager.playBuzzer();
       return;
     }
-    if (!on && current() === id) {
+    const shown = current();
+    if (on) {
+      // without a pinned selection the section shows the first favourite, so
+      // adding a lower id would swap the entry its controls change
+      config.setSelection(shown || id);
+    } else if (shown === id) {
       config.setSelection(favouriteAfterRemoval(list, id));
     }
     pref.update((value) => {
-      value.ids = toggleFavourite(list, id);
+      // not `list`: ids past the end (an older game version) must survive
+      value.ids = toggleFavourite(normalizeFavourites(value.ids), id);
     });
     playToggleSound(on);
     updateMenu();
@@ -87,7 +90,7 @@ export function makeFavourites(config: {
   };
 
   function starAction(id: number): TitleAction {
-    const on = isFavourite(id);
+    const on = ids().includes(id);
     return {
       icon: on ? ICON_STAR_FILLED : ICON_STAR,
       title: on ? 'Remove from favourites' : 'Add to favourites',
@@ -122,5 +125,5 @@ export function makeFavourites(config: {
     return open ? id : 0;
   }
 
-  return { ids, current, isFavourite, scroll, starAction, renderHeader };
+  return { current, scroll, starAction, renderHeader };
 }

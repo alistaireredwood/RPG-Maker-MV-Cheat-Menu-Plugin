@@ -33,10 +33,16 @@ function stepWrapped(value: number, max: number, direction: Direction): number {
 
 const mapName = (mapId: number) => $dataMapInfos[mapId]?.name || 'NULL';
 
+// Clamped on use, not when a map gets selected: a search passes through other
+// maps while typing, and a small one would cut the coordinates for good.
+const target = () => ({
+  m: state.location.m,
+  x: Math.min(state.location.x, maxX()),
+  y: Math.min(state.location.y, maxY()),
+});
+
 function selectMap(mapId: number): void {
   state.location.m = mapId;
-  state.location.x = Math.min(state.location.x, maxX());
-  state.location.y = Math.min(state.location.y, maxY());
 }
 
 const scrollMap = makeScroll({
@@ -53,19 +59,19 @@ function jumpToFirstMatch(keyword: string): void {
 }
 
 function scrollX(direction: Direction): void {
-  state.location.x = stepWrapped(state.location.x, maxX(), direction);
+  state.location.x = stepWrapped(target().x, maxX(), direction);
   SoundManager.playSystemSound(0);
   updateMenu();
 }
 
 function scrollY(direction: Direction): void {
-  state.location.y = stepWrapped(state.location.y, maxY(), direction);
+  state.location.y = stepWrapped(target().y, maxY(), direction);
   SoundManager.playSystemSound(0);
   updateMenu();
 }
 
 function teleportToSelection(): void {
-  const { m, x, y } = state.location;
+  const { m, x, y } = target();
   teleport(m, x, y);
   SoundManager.playSystemSound(1);
   updateMenu();
@@ -82,7 +88,7 @@ export default defineFeature({
       name: 'Teleport',
       tier: 'advanced',
       render(ui) {
-        const { m, x, y } = state.location;
+        const { m, x, y } = target();
         const { index, total } = getIndexInfo(
           $dataMapInfos,
           m,

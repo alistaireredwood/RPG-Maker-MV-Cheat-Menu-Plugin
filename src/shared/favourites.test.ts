@@ -41,6 +41,11 @@ describe('shownFavourite', () => {
     expect(shownFavourite([2, 5], 4)).toBe(2);
     expect(shownFavourite([], 4)).toBe(0);
   });
+
+  it('falls back for a broken selection from a save', () => {
+    expect(shownFavourite([2, 5], 2.5)).toBe(2);
+    expect(shownFavourite([2, 5], NaN)).toBe(2);
+  });
 });
 
 describe('scrollFavourite', () => {

@@ -121,11 +121,6 @@ describe('Variables filter in saves (per save)', () => {
     });
   });
 
-  it('a non-integer `favouriteSelection` falls back to the first favourite', () => {
-    expect(restore({ favouriteSelection: 2.5 }).favouriteSelection).toBe(0);
-    expect(restore({ favouriteSelection: 7 }).favouriteSelection).toBe(7);
-  });
-
   it('a broken `filter` falls back to the defaults', () => {
     expect(restore({ selection: 3, filter: 'broken' }).filter).toEqual(
       defaultFilter,

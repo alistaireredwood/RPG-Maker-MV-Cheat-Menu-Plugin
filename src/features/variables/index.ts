@@ -432,9 +432,6 @@ export default defineFeature({
   migrateV1: (v1) =>
     renameV1Keys<typeof state>(v1, { selection: 'variableSelection' }),
   onStateRestored(restored) {
-    if (!Number.isInteger(restored.favouriteSelection)) {
-      restored.favouriteSelection = 0;
-    }
     restored.filter = normalizeFilter(restored.filter);
     // an open panel holds the previous save's filter
     closeFilterPanel();

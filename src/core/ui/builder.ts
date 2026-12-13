@@ -53,18 +53,19 @@ export type MenuBuilder = {
    * `null`, for rows past the last free key.
    */
   cheat: {
-    (
-      label: string,
-      status: string | number | boolean | null,
-      onActivate: (event?: MouseEvent) => void,
-      options?: { key?: ActionKey; mouseOnly?: false } & CheatLayout,
-    ): ActionKey;
+    // the keyed overload stays last: `ReturnType` reads the last one
     (
       label: string,
       status: string | number | boolean | null,
       onActivate: (event?: MouseEvent) => void,
       options: { mouseOnly: true } & CheatLayout,
     ): null;
+    (
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options?: { key?: ActionKey; mouseOnly?: false } & CheatLayout,
+    ): ActionKey;
   };
   /** One full-width button. Takes 1 key (or `key`). */
   button: (button: RowButton, options?: { key?: ActionKey }) => void;

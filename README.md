@@ -30,7 +30,8 @@ Available Cheats Are
 * Unlock Controls: force mouse / touch movement and Ctrl message skipping in games that disable them
 * Clear Status/States Effects
 * Edit Variables/Switches (with search by name), with names from a dictionary file (see below)
-* Save/Recall Location and Teleport
+* Favourites in Variables and States: mark an entry with the star to keep it in a short list at the bottom of the menu
+* Save/Recall Location and Teleport (with search by map name)
   * Be careful not to skip game events
   * If you teleport off the map lower X,Y and teleport again to fix it.
 * Save Game: save to any slot at any time, even where the game disables saving (not available during battle)

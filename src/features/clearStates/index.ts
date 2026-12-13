@@ -124,11 +124,6 @@ const activeStateNames = (actor: Game_Actor): string[] =>
 export default defineFeature({
   id: 'clearStates',
   state,
-  onStateRestored(restored) {
-    if (!Number.isInteger(restored.favouriteSelection)) {
-      restored.favouriteSelection = 0;
-    }
-  },
   menus: [
     {
       id: 'clearStates',

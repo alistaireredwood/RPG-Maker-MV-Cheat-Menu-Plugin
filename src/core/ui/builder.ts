@@ -49,14 +49,23 @@ export type MenuBuilder = {
    * with `nextKey()` (keeps it stable when rows above it come and go).
    * `value`: shown in the middle column, e.g. a count the button acts on.
    * `wide`: the button takes the middle column too, aligned right — for long
-   * statuses such as map names.
+   * statuses such as map names. `mouseOnly`: takes no key and returns
+   * `null`, for rows past the last free key.
    */
-  cheat: (
-    label: string,
-    status: string | number | boolean | null,
-    onActivate: (event?: MouseEvent) => void,
-    options?: { key?: ActionKey } & CheatLayout,
-  ) => ActionKey;
+  cheat: {
+    (
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options?: { key?: ActionKey; mouseOnly?: false } & CheatLayout,
+    ): ActionKey;
+    (
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options: { mouseOnly: true } & CheatLayout,
+    ): null;
+  };
   /** One full-width button. Takes 1 key (or `key`). */
   button: (button: RowButton, options?: { key?: ActionKey }) => void;
   /** A wide main button + a side button in one row. Takes 2 keys (or `keys`). */
@@ -140,11 +149,16 @@ export function createMenuBuilder(): MenuBuilder {
     description: appendDescription,
     wideDescription: appendDescription,
 
-    cheat(label, status, onActivate, options = {}) {
-      const key = options.key ?? keys.next();
+    cheat: ((
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options: { key?: ActionKey; mouseOnly?: boolean } & CheatLayout = {},
+    ) => {
+      const key = options.mouseOnly ? null : (options.key ?? keys.next());
       appendCheat(label, status, key, onActivate, options);
       return key;
-    },
+    }) as MenuBuilder['cheat'],
 
     button(button, options = {}) {
       appendButton(button, options.key ?? keys.next());

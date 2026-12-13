@@ -124,7 +124,7 @@ Ask: **"should a new game reset this?"** If yes, it goes in the feature's `state
   - when a row is conditionally hidden, `ui.skipKeys(n)` reserves its keys;
   - a row drawn *below* optional rows reserves its key first (`const key = ui.nextKey()` at the top of `render`, then `ui.cheat(…, { key })`).
 - **Mouse-only controls take no keys** (icon buttons in titles, collapsible titles), so adding or removing one never shifts the keys of later rows.
-- **Rows past the last free key are mouse-only** (`mouseOnly` on `scrollSelector` / `valueInput`) rather than sharing a key. They go below every keyed row, so they never shift a key (Variables' Favourites).
+- **Rows past the last free key are mouse-only** (`mouseOnly` on `scrollSelector` / `valueInput` / `cheat`) rather than sharing a key. They go below every keyed row, so they never shift a key (the Favourites sections, `shared/controls/favourites.ts`).
 - **Text inputs stop key propagation**, so typing never triggers menu or game keys. Numeric inputs restrict typed characters (`accept: 'integer' | 'decimal'`), but their commit handler still validates.
 - **Text from the user or the game goes through `escapeHtml`** (`shared/html.ts`) before it reaches `innerHTML`.
 - **Reserved keys**, never used by a feature: 1 (toggle menu), 2 / 3 (switch sub-menu), `` ` `` (move menu), F7 (pop-out), F8 (dev tools), F9 (engine debug menu).

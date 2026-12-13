@@ -9,7 +9,7 @@ export type CheatLayout =
 export function appendCheat(
   cheatText: string,
   statusText: string | number | boolean | null,
-  key: ActionKey,
+  key: ActionKey | null,
   clickHandler: (event?: MouseEvent) => void,
   layout: CheatLayout = {},
 ): void {
@@ -34,9 +34,9 @@ export function appendCheat(
   }
   const status = document.createElement('span');
   status.className = 'cheat-menu-status';
-  status.innerHTML = statusText + keyHint(key);
+  status.innerHTML = statusText + (key === null ? '' : keyHint(key));
   cheat.appendChild(status);
 
   cheat.addEventListener('mousedown', clickHandler);
-  bindKey(key, clickHandler);
+  if (key !== null) bindKey(key, clickHandler);
 }

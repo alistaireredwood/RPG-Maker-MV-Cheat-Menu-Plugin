@@ -10,6 +10,7 @@ import {
 } from './icons.ts';
 import { canPopout, togglePopout } from './popout.ts';
 import { updateMenu } from './render.ts';
+import { onPress } from './widgets/onPress.ts';
 
 function topBarButton(
   icon: string,
@@ -25,10 +26,7 @@ function topBarButton(
   button.title = title;
   button.innerHTML = icon;
   button.tabIndex = -1;
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    onClick();
-  });
+  onPress(button, onClick);
   return button;
 }
 
@@ -93,8 +91,7 @@ function backButton(): HTMLButtonElement {
   button.innerHTML = ICON_CHEVRON_LEFT + 'Back';
   button.title = 'Back to Main Menu';
   button.tabIndex = -1;
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
+  onPress(button, () => {
     SoundManager.playSystemSound(1);
     store.currentMenuId = null;
     updateMenu();

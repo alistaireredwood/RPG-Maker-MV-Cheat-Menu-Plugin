@@ -121,7 +121,9 @@ export function openPopout(): void {
     return;
   }
 
-  nw.Window.open('about:blank', POPOUT_OPTIONS, (win) => {
+  // Any file of the plugin would do, its content gets replaced: for
+  // about:blank the NW.js of MV (0.29) never calls back.
+  nw.Window.open(getStylesheetHref(), POPOUT_OPTIONS, (win) => {
     popoutWin = win;
     store.isPoppedOut = true;
     forceGameActive();

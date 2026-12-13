@@ -24,6 +24,14 @@ export default tseslint.config(
     },
   },
   {
+    // functions passed to the game use the engine's globals
+    files: ['game-tests/**/*.js'],
+    rules: {
+      'no-undef': 'off',
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
     files: ['src/**/*.ts'],
     plugins: { boundaries },
     settings: {

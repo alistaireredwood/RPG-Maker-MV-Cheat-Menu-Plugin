@@ -1,18 +1,10 @@
-import { spawn } from 'child_process';
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'fs';
-import { tmpdir } from 'os';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { clearTimeout, setTimeout } from 'timers';
 import { setTimeout as sleep } from 'timers/promises';
 import { pathToFileURL } from 'url';
 import { parseArgs } from 'util';
+import { CHROME, CHROME_ARGS } from './lib/chrome.js';
+import { connect, launch, waitFor } from './lib/devtools.js';
 
 const USAGE = `Screenshots the menus of the plugin installed in a game, in headless Chrome.
 
@@ -32,12 +24,7 @@ const { values: options, positionals } = parseArgs({
     shots: { type: 'string' },
     css: { type: 'string' },
     init: { type: 'string' },
-    chrome: {
-      type: 'string',
-      default:
-        process.env.CHROME_PATH ??
-        'C:/Program Files/Google/Chrome/Application/chrome.exe',
-    },
+    chrome: { type: 'string', default: CHROME },
   },
 });
 
@@ -72,125 +59,13 @@ const MENUS = {
   evaluate: 'Evaluate',
 };
 
-const SEND_TIMEOUT_MS = 60_000;
-const CONNECTION_LOST = 'the connection to Chrome is closed';
-
 const VARIABLE_ACTIONS = { favourite: 0, filters: 1, rename: 2 };
 
-const profile = mkdtempSync(join(tmpdir(), 'cheat-menu-screenshots-'));
-const chrome = spawn(
-  options.chrome,
-  [
-    '--headless=new',
-    // RPG Maker needs WebGL, which headless Chrome has only in software
-    '--use-angle=swiftshader',
-    '--enable-unsafe-swiftshader',
-    '--ignore-gpu-blocklist',
-    '--allow-file-access-from-files',
-    '--autoplay-policy=no-user-gesture-required',
-    '--mute-audio',
-    '--hide-scrollbars',
-    '--remote-debugging-port=0',
-    `--user-data-dir=${profile}`,
-    'about:blank',
-  ],
-  { stdio: 'ignore' },
-);
-let chromeError = null;
-chrome.once('error', (e) => (chromeError = e));
-
-let socket;
-let lastId = 0;
-const pending = new Map();
-const listeners = [];
-
-async function waitFor(what, check, timeoutMs = 60_000) {
-  const end = Date.now() + timeoutMs;
-  while (Date.now() < end) {
-    if (chromeError) throw chromeError;
-    const result = await check();
-    if (result) return result;
-    await sleep(200);
-  }
-  throw new Error(`timed out waiting for ${what}`);
-}
-
-async function connect() {
-  const portFile = join(profile, 'DevToolsActivePort');
-  const url = await waitFor('Chrome', async () => {
-    try {
-      const port = readFileSync(portFile, 'utf8').split('\n')[0];
-      const response = await fetch(`http://127.0.0.1:${port}/json`);
-      const targets = await response.json();
-      return targets.find((t) => t.type === 'page')?.webSocketDebuggerUrl;
-    } catch {
-      return null;
-    }
-  });
-  socket = new WebSocket(url);
-  await new Promise((done, failed) => {
-    socket.addEventListener('open', done);
-    socket.addEventListener('error', failed);
-  });
-  socket.addEventListener('close', () => {
-    for (const { method, failed } of pending.values()) {
-      failed(new Error(`${method}: ${CONNECTION_LOST}`));
-    }
-    pending.clear();
-  });
-  socket.addEventListener('message', ({ data }) => {
-    const message = JSON.parse(data);
-    if (message.id) {
-      pending.get(message.id)?.settle(message);
-    } else {
-      listeners.forEach((listener) => listener(message));
-    }
-  });
-}
-
-async function send(method, params = {}) {
-  if (socket.readyState !== WebSocket.OPEN) {
-    throw new Error(`${method}: ${CONNECTION_LOST}`);
-  }
-  const id = ++lastId;
-  let timer;
-  try {
-    return await new Promise((done, failed) => {
-      timer = setTimeout(
-        () => failed(new Error(`${method}: no answer from Chrome`)),
-        SEND_TIMEOUT_MS,
-      );
-      const settle = ({ result, error }) =>
-        error ? failed(new Error(`${method}: ${error.message}`)) : done(result);
-      pending.set(id, { method, failed, settle });
-      socket.send(JSON.stringify({ id, method, params }));
-    });
-  } finally {
-    clearTimeout(timer);
-    pending.delete(id);
-  }
-}
-
-// For event listeners: nothing awaits them, and an unhandled rejection would
-// end the process before shutdown() removes the profile.
-const sendFromListener = (method, params) =>
-  void send(method, params).catch((e) => console.error(`✗ ${e.message}`));
-
-async function evaluate(expression) {
-  const { result, exceptionDetails } = await send('Runtime.evaluate', {
-    expression,
-    awaitPromise: true,
-    returnByValue: true,
-  });
-  if (exceptionDetails) {
-    throw new Error(
-      exceptionDetails.exception?.description ?? exceptionDetails.text,
-    );
-  }
-  return result.value;
-}
-
-const call = (fn, ...args) => evaluate(`(${fn})(...${JSON.stringify(args)})`);
+const chrome = launch(options.chrome, CHROME_ARGS);
+let client;
+const send = (...args) => client.send(...args);
+const evaluate = (expression) => client.evaluate(expression);
+const call = (fn, ...args) => client.call(fn, ...args);
 
 function logPageErrors(message) {
   if (message.method === 'Runtime.exceptionThrown') {
@@ -202,7 +77,7 @@ function logPageErrors(message) {
 function answerDialogs({ method, params }) {
   if (method !== 'Page.javascriptDialogOpening') return;
   console.log(`page ${params.type}: ${params.message}`);
-  sendFromListener('Page.handleJavaScriptDialog', {
+  client.sendFromListener('Page.handleJavaScriptDialog', {
     accept: true,
     promptText: params.defaultPrompt,
   });
@@ -210,9 +85,9 @@ function answerDialogs({ method, params }) {
 
 async function replaceStylesheet(file) {
   const body = readFileSync(file).toString('base64');
-  listeners.push(({ method, params }) => {
+  client.listen(({ method, params }) => {
     if (method !== 'Fetch.requestPaused') return;
-    sendFromListener('Fetch.fulfillRequest', {
+    client.sendFromListener('Fetch.fulfillRequest', {
       requestId: params.requestId,
       responseCode: 200,
       responseHeaders: [{ name: 'Content-Type', value: 'text/css' }],
@@ -400,8 +275,9 @@ async function main() {
   }
   mkdirSync(outDir, { recursive: true });
 
-  await connect();
-  listeners.push(logPageErrors, answerDialogs);
+  client = await connect(await chrome.pageUrl());
+  client.listen(logPageErrors);
+  client.listen(answerDialogs);
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', {
@@ -439,32 +315,7 @@ async function main() {
   }
 }
 
-const chromeExited = () =>
-  chrome.exitCode !== null || chrome.signalCode !== null;
-
-let shuttingDown = null;
-function shutdown() {
-  shuttingDown ??= (async () => {
-    if (!chromeError && !chromeExited()) {
-      const exited = new Promise((done) => chrome.once('exit', done));
-      if (socket?.readyState === WebSocket.OPEN) {
-        send('Browser.close').catch(() => {});
-      } else {
-        chrome.kill();
-      }
-      await Promise.race([exited, sleep(5000)]);
-      if (!chromeExited()) chrome.kill();
-    }
-    // Chrome keeps the profile locked until its last process is gone
-    rmSync(profile, {
-      recursive: true,
-      force: true,
-      maxRetries: 10,
-      retryDelay: 500,
-    });
-  })();
-  return shuttingDown;
-}
+const shutdown = () => chrome.close(client);
 
 process.on('SIGINT', () => void shutdown().then(() => process.exit(130)));
 

@@ -17,8 +17,6 @@ export const amountInput = {
   custom: null as number | null,
   /** raw field text while the user types (may be empty) */
   text: null as string | null,
-  /** the field had focus before the last re-render */
-  focused: false,
 };
 
 export const currentAmount = (): number =>

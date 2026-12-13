@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  activateField,
+  activateValueInput,
   beginValueInputPass,
   endValueInputPass,
   markValueInputRendered,
@@ -45,6 +47,19 @@ describe('value input drafts across renders', () => {
     widgetState.activeValueInputKey = 'min';
     render();
     expect(widgetState.valueInputDrafts).toEqual({});
+    expect(widgetState.activeValueInputKey).toBeNull();
+  });
+});
+
+describe('active field', () => {
+  it('only one field is active, whichever was focused last', () => {
+    activateField('amount');
+    activateValueInput('variable:12');
+    expect(widgetState.activeFieldKey).toBeNull();
+    expect(widgetState.activeValueInputKey).toBe('variable:12');
+
+    activateField('search:variable');
+    expect(widgetState.activeFieldKey).toBe('search:variable');
     expect(widgetState.activeValueInputKey).toBeNull();
   });
 });

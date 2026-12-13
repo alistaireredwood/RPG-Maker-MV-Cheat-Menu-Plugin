@@ -1,18 +1,14 @@
 import { defineFeature } from '@src/core/feature.ts';
 import { renameV1Keys } from '@src/core/persistence.ts';
 import type { MenuBuilder } from '@src/core/ui/builder.ts';
-import {
-  ICON_EDIT,
-  ICON_FILTER,
-  ICON_STAR,
-  ICON_STAR_FILLED,
-} from '@src/core/ui/icons.ts';
+import { ICON_EDIT, ICON_FILTER } from '@src/core/ui/icons.ts';
 import { updateMenu } from '@src/core/ui/render.ts';
 import { getSearchKeyword, widgetState } from '@src/core/ui/widgetState.ts';
 import {
   amountSelector,
   makeApplyAmount,
 } from '@src/shared/controls/amountSelector.ts';
+import { makeFavourites } from '@src/shared/controls/favourites.ts';
 import {
   getIndexInfo,
   makeScroll,
@@ -31,16 +27,6 @@ import {
   resetVariableName,
 } from '@src/shared/game/variableNames.ts';
 import { variableEntries, type VariableEntry } from './displayNames.ts';
-import {
-  favouriteAfterRemoval,
-  favouriteIds,
-  favouritesCollapsed,
-  scrollFavourite,
-  setFavourites,
-  shownFavourite,
-  toggleFavourite,
-  toggleFavouritesCollapsed,
-} from './favourites.ts';
 import {
   defaultFilter,
   isDefaultFilter,
@@ -115,43 +101,19 @@ const amountAdder = (getId: () => number): ScrollHandler =>
 
 const addAmount = amountAdder(() => state.selection);
 
-const favourites = () => favouriteIds($dataSystem.variables.length);
+const favourites = makeFavourites({
+  prefKey: 'variableFavourites',
+  count: () => $dataSystem.variables.length,
+  getSelection: () => state.favouriteSelection,
+  setSelection: (id) => {
+    state.favouriteSelection = id;
+  },
+  // the selection can sit on a variable the filters hide (NULL)
+  canAdd: (id) => exists(id) && isShown(entries()[id] ?? null),
+  emptyText: 'No favourites – mark a variable with ☆ above',
+});
 
-const currentFavourite = () =>
-  shownFavourite(favourites(), state.favouriteSelection);
-
-const addFavouriteAmount = amountAdder(currentFavourite);
-
-const scrollFavourites: ScrollHandler = (direction) => {
-  state.favouriteSelection = scrollFavourite(
-    favourites(),
-    state.favouriteSelection,
-    direction,
-  );
-  SoundManager.playSystemSound(0);
-  updateMenu();
-};
-
-function toggleStar(id: number): void {
-  if (!exists(id)) {
-    SoundManager.playBuzzer();
-    return;
-  }
-  const ids = favourites();
-  const on = !ids.includes(id);
-  if (!on && currentFavourite() === id) {
-    state.favouriteSelection = favouriteAfterRemoval(ids, id);
-  }
-  setFavourites(toggleFavourite(ids, id));
-  playToggleSound(on);
-  updateMenu();
-}
-
-function toggleFavouritesSection(): void {
-  toggleFavouritesCollapsed();
-  SoundManager.playSystemSound(0);
-  updateMenu();
-}
+const addFavouriteAmount = amountAdder(favourites.current);
 
 function setTypedValue(id: number, text: string): void {
   if (!exists(id)) return;
@@ -369,34 +331,10 @@ function renderValue(
 // Takes no keys: the rows above use all of them up to 9, and four more
 // (selector + value) would not fit.
 function renderFavourites(ui: MenuBuilder): void {
-  const ids = favourites();
-  const collapsed = favouritesCollapsed();
-  const id = currentFavourite();
-  const side =
-    collapsed || !id
-      ? String(ids.length)
-      : `${ids.indexOf(id) + 1}/${ids.length}`;
-  ui.title('Favourites', side, {
-    collapse: { collapsed, onToggle: toggleFavouritesSection },
-    actions:
-      collapsed || !id
-        ? []
-        : [
-            {
-              icon: ICON_STAR_FILLED,
-              title: 'Remove from favourites',
-              active: true,
-              onClick: () => toggleStar(id),
-            },
-          ],
-  });
-  if (collapsed) return;
-  if (!id) {
-    ui.description('No favourites – mark a variable with ☆ above');
-    return;
-  }
+  const id = favourites.renderHeader(ui);
+  if (!id) return;
   const entry = entries()[id];
-  ui.scrollSelector(escapeHtml(entry?.label ?? 'NULL'), scrollFavourites, {
+  ui.scrollSelector(escapeHtml(entry?.label ?? 'NULL'), favourites.scroll, {
     selectable: true,
     mouseOnly: true,
   });
@@ -522,22 +460,11 @@ export default defineFeature({
           0,
         );
 
-        const favourite = favourites().includes(id);
-
         amountSelector(ui);
         ui.searchInput('Search variables...', SEARCH_KEY, jumpToFirstMatch);
         ui.title('Variable', `${index}/${total}`, {
           actions: [
-            {
-              icon: favourite ? ICON_STAR_FILLED : ICON_STAR,
-              title: favourite ? 'Remove from favourites' : 'Add to favourites',
-              active: favourite,
-              onClick: () => {
-                // the selection can sit on a variable the filters hide (NULL)
-                if (isShown(entries()[id] ?? null)) toggleStar(id);
-                else SoundManager.playBuzzer();
-              },
-            },
+            favourites.starAction(id),
             {
               icon: ICON_FILTER,
               title: 'Filters',

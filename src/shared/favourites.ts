@@ -1,10 +1,8 @@
-// Variables the user marked with a star. Per game, like the names: which
-// variables matter is a fact about the game, not about one save.
+// Ids the user marked with a star, kept in id order.
 
-import { definePreference } from '@src/core/preferences.ts';
 import type { Direction } from '@src/core/ui/widgets/scrollSelector.ts';
 
-/** `count`: the length of `$dataSystem.variables`, once it is known. */
+/** `count`: the length of the data array the ids index, once it is known. */
 export function normalizeFavourites(raw: unknown, count?: number): number[] {
   if (!Array.isArray(raw)) return [];
   const ids = raw.filter(
@@ -46,27 +44,4 @@ export function favouriteAfterRemoval(
 ): number {
   const idx = ids.indexOf(id);
   return ids[idx + 1] ?? ids[idx - 1] ?? 0;
-}
-
-const favouritesPref = definePreference('variableFavourites', {
-  ids: [] as number[],
-  collapsed: true,
-});
-
-export const favouriteIds = (count: number): number[] =>
-  normalizeFavourites(favouritesPref.get().ids, count);
-
-export function setFavourites(ids: readonly number[]): void {
-  favouritesPref.update((value) => {
-    value.ids = [...ids];
-  });
-}
-
-export const favouritesCollapsed = (): boolean =>
-  favouritesPref.get().collapsed;
-
-export function toggleFavouritesCollapsed(): void {
-  favouritesPref.update((value) => {
-    value.collapsed = !value.collapsed;
-  });
 }

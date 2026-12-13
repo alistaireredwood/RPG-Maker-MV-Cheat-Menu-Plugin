@@ -34,8 +34,8 @@ const MV_EDITOR_NWJS = 'steamapps/common/RPG Maker MV/nwjs-win-test/Game.exe';
 
 /** The NW.js a game runs in, or undefined (Chrome is used then). */
 export function findNwjs(dir) {
-  const candidates = ['nw.exe', 'Game.exe'].map((exe) => resolve(dir, exe));
-  // an MV project has no runtime of its own, the editor brings it
+  const candidates = [];
+  // first: the Game.exe of a deployed MV game has no DevTools to connect to
   if (!isMz(dir)) {
     candidates.push(process.env.CHEAT_MENU_NWJS_MV ?? '');
     for (const drive of 'CDEFGH') {
@@ -44,5 +44,6 @@ export function findNwjs(dir) {
       }
     }
   }
+  candidates.push(...['nw.exe', 'Game.exe'].map((exe) => resolve(dir, exe)));
   return candidates.find((file) => existsSync(file));
 }

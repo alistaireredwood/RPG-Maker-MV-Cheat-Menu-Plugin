@@ -18,6 +18,10 @@ test('the menu works in its own window and docks back', async ({
   game,
   skip,
 }) => {
+  // as if the player clicked the new window; MZ then pauses the scene
+  await game.run(() => {
+    SceneManager.isGameActive = () => false;
+  });
   await popOut(game, skip);
   expect(await game.text()).toMatch(/^Back *Gold/);
 
@@ -26,10 +30,11 @@ test('the menu works in its own window and docks back', async ({
   expect(await game.run(() => $gameParty.gold())).toBe(gold + 1);
   expect(await game.selectors()).toContain(String(gold + 1));
 
-  const frame = await game.run(() => Graphics.frameCount);
+  // not Graphics.frameCount: it also counts while the scene is paused
+  await game.run(() => $gameTimer.start(6000));
   await expect
-    .poll(() => game.run(() => Graphics.frameCount))
-    .toBeGreaterThan(frame);
+    .poll(() => game.run(() => $gameTimer._frames))
+    .toBeLessThan(6000);
 
   await game.key('F7');
   await expect.poll(() => isPoppedOut(game)).toBe(false);

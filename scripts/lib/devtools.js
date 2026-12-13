@@ -4,6 +4,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { clearTimeout, setTimeout } from 'timers';
 import { setTimeout as sleep } from 'timers/promises';
+import { fileURLToPath, URL } from 'url';
 
 const SEND_TIMEOUT_MS = 60_000;
 const CONNECTION_LOST = 'the connection to the browser is closed';
@@ -101,19 +102,44 @@ export async function connect(url) {
   };
 }
 
-/** Starts Chrome or NW.js with a temporary profile. */
-export function launch(executable, args) {
-  const profile = mkdtempSync(join(tmpdir(), 'cheat-menu-browser-'));
-  const browser = spawn(
-    executable,
+const HIDDEN_DESKTOP = fileURLToPath(
+  new URL('hiddenDesktop.ps1', import.meta.url),
+);
+
+function spawnHidden(command) {
+  const commandLine = command.map((part) => `"${part}"`).join(' ');
+  return spawn(
+    'powershell.exe',
     [
-      '--mute-audio',
-      '--remote-debugging-port=0',
-      `--user-data-dir=${profile}`,
-      ...args,
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-File',
+      HIDDEN_DESKTOP,
+      Buffer.from(commandLine).toString('base64'),
     ],
-    { stdio: 'ignore' },
+    { stdio: ['pipe', 'ignore', 'inherit'], windowsHide: true },
   );
+}
+
+/**
+ * Starts Chrome or NW.js with a temporary profile. `hidden` keeps its windows
+ * off the screen (Windows only).
+ */
+export function launch(executable, args, { hidden = false } = {}) {
+  const profile = mkdtempSync(join(tmpdir(), 'cheat-menu-browser-'));
+  const command = [
+    executable,
+    '--mute-audio',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    ...args,
+  ];
+  const browser =
+    hidden && process.platform === 'win32'
+      ? spawnHidden(command)
+      : spawn(command[0], command.slice(1), { stdio: 'ignore' });
   let launchError = null;
   browser.once('error', (e) => (launchError = e));
   const hasExited = () =>

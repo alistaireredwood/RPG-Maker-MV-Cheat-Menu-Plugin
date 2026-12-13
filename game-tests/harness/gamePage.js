@@ -1,6 +1,12 @@
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname } from 'path';
 import { connect, waitFor } from '../../scripts/lib/devtools.js';
+import {
+  collectErrors,
+  describeErrors,
+  hasStopped,
+  reloadGame,
+} from './boot.js';
 
 // Functions passed to call() / run() execute inside the game, in Chromium 65
 // for MV: no `?.`, `??` or newer built-ins there.
@@ -36,35 +42,41 @@ function installPageHelpers() {
 }
 
 /** Drives the plugin in a running game, the way a player would. */
-export async function openGamePage(url) {
-  const { send, listen, call, evaluate } = await connect(url);
-  const errors = [];
-
-  listen(({ method, params }) => {
-    if (method === 'Runtime.exceptionThrown') {
-      const { exception, text } = params.exceptionDetails;
-      errors.push(exception?.description ?? text);
-    }
-    if (method === 'Runtime.consoleAPICalled' && params.type === 'error') {
-      errors.push(params.args.map((a) => a.description ?? a.value).join(' '));
-    }
-  });
-  await send('Runtime.enable');
-  // enabling replays what earlier tests logged
+export async function openGamePage(url, saveDir) {
+  const client = await connect(url);
+  const { send, call, evaluate } = client;
+  const errors = await collectErrors(client);
+  // what earlier tests logged; globalSetup checked the start of the game
   errors.length = 0;
+  if (await hasStopped(client)) await reloadGame(client, saveDir);
   if (!(await evaluate('!!window.cheatMenuTest'))) {
     await call(installPageHelpers);
   }
 
+  const waitForGame = async (what, check) => {
+    try {
+      await waitFor(
+        what,
+        async () => {
+          if (await hasStopped(client)) {
+            throw new Error(`the game crashed before ${what}`);
+          }
+          return check();
+        },
+        15_000,
+      );
+    } catch (e) {
+      if (errors.length === 0) throw e;
+      throw new Error(`${e.message}\n${describeErrors(errors)}`, { cause: e });
+    }
+  };
+
   const waitForMap = () =>
-    waitFor(
-      'the map',
-      () =>
-        evaluate(`!SceneManager.isSceneChanging() &&
+    waitForGame('the map', () =>
+      evaluate(`!SceneManager.isSceneChanging() &&
           SceneManager._scene.constructor.name === 'Scene_Map' &&
           SceneManager._scene.isActive() &&
           !$gamePlayer.isTransferring()`),
-      15_000,
     );
 
   const isMenuOpen = () =>
@@ -110,6 +122,7 @@ export async function openGamePage(url) {
           if (database[name]) window[name] = JSON.parse(database[name]);
           else database[name] = JSON.stringify(window[name]);
         }
+        SceneManager.isGameActive = () => true;
         DataManager.setupNewGame();
         SceneManager.clearStack();
         SceneManager.goto(Scene_Map);
@@ -142,32 +155,24 @@ export async function openGamePage(url) {
         BattleManager.setup(1, true, false);
         SceneManager.push(Scene_Battle);
       });
-      await waitFor(
-        'the battle',
-        async () => {
-          await pressOk();
-          return evaluate(
-            `SceneManager._scene.constructor.name === 'Scene_Battle' &&
+      await waitForGame('the battle', async () => {
+        await pressOk();
+        return evaluate(
+          `SceneManager._scene.constructor.name === 'Scene_Battle' &&
               BattleManager.isInputting()`,
-          );
-        },
-        15_000,
-      );
+        );
+      });
     },
 
     /** Confirms the messages at the end of a battle. */
     finishBattle: () =>
-      waitFor(
-        'the map after the battle',
-        async () => {
-          await pressOk();
-          return evaluate(
-            `SceneManager._scene.constructor.name === 'Scene_Map' &&
+      waitForGame('the map after the battle', async () => {
+        await pressOk();
+        return evaluate(
+          `SceneManager._scene.constructor.name === 'Scene_Map' &&
               SceneManager._scene.isActive() && !$gameParty.inBattle()`,
-          );
-        },
-        15_000,
-      ),
+        );
+      }),
 
     /** Without a name: the main menu, with every group expanded. */
     async openMenu(name = null) {

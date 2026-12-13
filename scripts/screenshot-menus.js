@@ -270,7 +270,11 @@ const openMenu = (name) => async () => {
   await goToMenu(name);
 };
 
-const titleAction = (index) => press('.cheat-menu-title-action', { index });
+async function titleAction(index) {
+  if (!(await press('.cheat-menu-title-action', { index }))) {
+    throw new Error(`no title button number ${index + 1} in this menu`);
+  }
+}
 
 const openVariablesWith = (action) => async () => {
   await goToMenu('Variables');
@@ -308,17 +312,17 @@ async function showManyStates() {
 }
 
 // Each shot starts from what the previous ones left, so those that change the
-// menu for good (favourites, rename mode) come last.
+// menu for good (favourites, rename mode, the filter panel) come last.
 const shots = {
   'main-grid': async () => {},
   ...Object.fromEntries(
     Object.entries(MENUS).map(([shot, name]) => [shot, openMenu(name)]),
   ),
-  'variables-filters': openVariablesWith('filters'),
   'variables-favourites': () => addFavourites('Variables', '7', 3),
   'states-favourites': () => addFavourites('States', '0', 2),
   'states-many': showManyStates,
   'variables-rename': renameVariable,
+  'variables-filters': openVariablesWith('filters'),
   'main-edit-layout': async () => {
     await press('.cheat-menu-back-button');
     await sleep(300);

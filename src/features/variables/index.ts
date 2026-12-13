@@ -8,11 +8,13 @@ import {
   amountSelector,
   makeApplyAmount,
 } from '@src/shared/controls/amountSelector.ts';
+import { makeFavourites } from '@src/shared/controls/favourites.ts';
 import {
   getIndexInfo,
   makeScroll,
   type IdMatcher,
 } from '@src/shared/controls/listSelector.ts';
+import type { ScrollHandler } from '@src/core/ui/widgets/scrollSelector.ts';
 import { onOffLabel, playToggleSound } from '@src/shared/controls/status.ts';
 import { dictionaryLabels } from '@src/shared/game/dictionarySources.ts';
 import { systemNameLabels } from '@src/shared/game/systemNames.ts';
@@ -51,6 +53,8 @@ const TYPE_LABELS: Record<ValueType, string> = {
 // filters are per save: which keys matter depends on where the player is
 const state = {
   selection: 1,
+  /** a variable id; 0 or one no longer starred shows the first favourite */
+  favouriteSelection: 0,
   filter: defaultFilter(),
 };
 
@@ -88,11 +92,28 @@ const scroll = makeScroll({
   startIdx: 0,
 });
 
-const addAmount = makeApplyAmount((amount) => {
-  const id = state.selection;
-  if (exists(id))
-    $gameVariables.setValue(id, $gameVariables.value(id) + amount);
+const amountAdder = (getId: () => number): ScrollHandler =>
+  makeApplyAmount((amount) => {
+    const id = getId();
+    if (exists(id))
+      $gameVariables.setValue(id, $gameVariables.value(id) + amount);
+  });
+
+const addAmount = amountAdder(() => state.selection);
+
+const favourites = makeFavourites({
+  prefKey: 'variableFavourites',
+  count: () => $dataSystem.variables.length,
+  getSelection: () => state.favouriteSelection,
+  setSelection: (id) => {
+    state.favouriteSelection = id;
+  },
+  // the selection can sit on a variable the filters hide (NULL)
+  canAdd: (id) => exists(id) && isShown(entries()[id] ?? null),
+  emptyText: 'No favourites – mark a variable with ☆ above',
 });
+
+const addFavouriteAmount = amountAdder(favourites.current);
 
 function setTypedValue(id: number, text: string): void {
   if (!exists(id)) return;
@@ -282,21 +303,42 @@ function renderSelector(
   return shown;
 }
 
-function renderValue(ui: MenuBuilder, id: number): void {
+// `inputKey` differs per section, so each one keeps its own typed draft even
+// when both show the same variable.
+function renderValue(
+  ui: MenuBuilder,
+  id: number,
+  inputKey: string,
+  onScroll: ScrollHandler,
+  mouseOnly = false,
+): void {
   const value: unknown = $gameVariables.value(id);
   const isNumeric = typeof value === 'number';
   if (exists(id) && (isNumeric || typeof value === 'string')) {
     // ←/→ are hidden for strings — "abc" + 10 would corrupt the value
     ui.valueInput(
       String(value),
-      `variable:${id}`,
+      `${inputKey}:${id}`,
       (text) => setTypedValue(id, text),
-      addAmount,
-      { showArrows: isNumeric },
+      onScroll,
+      { showArrows: isNumeric, mouseOnly },
     );
     return;
   }
-  ui.scrollSelector(readOnlyLabel(value), addAmount, { showArrows: false });
+  ui.scrollSelector(readOnlyLabel(value), onScroll, { showArrows: false });
+}
+
+// Takes no keys: the rows above use all of them up to 9, and four more
+// (selector + value) would not fit.
+function renderFavourites(ui: MenuBuilder): void {
+  const id = favourites.renderHeader(ui);
+  if (!id) return;
+  const entry = entries()[id];
+  ui.scrollSelector(escapeHtml(entry?.label ?? 'NULL'), favourites.scroll, {
+    selectable: true,
+    mouseOnly: true,
+  });
+  renderValue(ui, id, 'favouriteVariable', addFavouriteAmount, true);
 }
 
 function renderNameEditing(
@@ -419,6 +461,7 @@ export default defineFeature({
         ui.searchInput('Search variables...', SEARCH_KEY, jumpToFirstMatch);
         ui.title('Variable', `${index}/${total}`, {
           actions: [
+            favourites.starAction(id),
             {
               icon: ICON_FILTER,
               title: 'Filters',
@@ -434,11 +477,13 @@ export default defineFeature({
           ],
         });
         const entry = renderSelector(ui, id, total);
-        if (editingNames) renderNameEditing(ui, id, entry);
-        else if (entry) renderValue(ui, id);
-        else {
-          ui.scrollSelector('NULL', addAmount, { showArrows: false });
+        if (editingNames) {
+          renderNameEditing(ui, id, entry);
+          return;
         }
+        if (entry) renderValue(ui, id, 'variable', addAmount);
+        else ui.scrollSelector('NULL', addAmount, { showArrows: false });
+        renderFavourites(ui);
       },
     },
   ],

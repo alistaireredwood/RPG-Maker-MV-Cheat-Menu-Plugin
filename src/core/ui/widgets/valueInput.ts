@@ -137,8 +137,8 @@ export function appendValueInput(
   value: string,
   inputKey: string,
   onCommit: (text: string) => boolean | void,
-  key1: ActionKey,
-  key2: ActionKey,
+  key1: ActionKey | null,
+  key2: ActionKey | null,
   scrollHandler: ScrollHandler,
   options: ValueInputOptions = {},
 ): void {

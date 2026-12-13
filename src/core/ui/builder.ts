@@ -49,14 +49,24 @@ export type MenuBuilder = {
    * with `nextKey()` (keeps it stable when rows above it come and go).
    * `value`: shown in the middle column, e.g. a count the button acts on.
    * `wide`: the button takes the middle column too, aligned right — for long
-   * statuses such as map names.
+   * statuses such as map names. `mouseOnly`: takes no key and returns
+   * `null`, for rows past the last free key.
    */
-  cheat: (
-    label: string,
-    status: string | number | boolean | null,
-    onActivate: (event?: MouseEvent) => void,
-    options?: { key?: ActionKey } & CheatLayout,
-  ) => ActionKey;
+  cheat: {
+    // the keyed overload stays last: `ReturnType` reads the last one
+    (
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options: { mouseOnly: true } & CheatLayout,
+    ): null;
+    (
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options?: { key?: ActionKey; mouseOnly?: false } & CheatLayout,
+    ): ActionKey;
+  };
   /** One full-width button. Takes 1 key (or `key`). */
   button: (button: RowButton, options?: { key?: ActionKey }) => void;
   /** A wide main button + a side button in one row. Takes 2 keys (or `keys`). */
@@ -75,23 +85,31 @@ export type MenuBuilder = {
   ) => void;
   /** Adds `className` to every row drawn by `render`, e.g. for spacing. */
   section: (className: string, render: () => void) => void;
-  /** `←  text  →` row. Takes 2 keys when it shows arrows. */
+  /**
+   * `←  text  →` row. Takes 2 keys when it shows arrows, unless `mouseOnly`
+   * (for rows past the last free key).
+   */
   scrollSelector: (
     text: string | number,
     onScroll: ScrollHandler,
-    options?: { selectable?: boolean; showArrows?: boolean },
+    options?: { selectable?: boolean; showArrows?: boolean } & MouseOnly,
   ) => void;
   /**
-   * Editable value with ←/→. Takes 2 keys when it shows arrows. `accept`
-   * limits typing to the characters of a number. `wide`: the field takes the
-   * full width instead of a value's narrow one — for text such as a name.
+   * Editable value with ←/→. Takes 2 keys when it shows arrows, unless
+   * `mouseOnly`. `accept` limits typing to the characters of a number.
+   * `wide`: the field takes the full width instead of a value's narrow one —
+   * for text such as a name.
    */
   valueInput: (
     value: string,
     inputKey: string,
     onCommit: (text: string) => boolean | void,
     onScroll: ScrollHandler,
-    options?: { showArrows?: boolean; accept?: NumberAccept; wide?: boolean },
+    options?: {
+      showArrows?: boolean;
+      accept?: NumberAccept;
+      wide?: boolean;
+    } & MouseOnly,
   ) => void;
   /** Two inputs in one row, e.g. a min – max range. Takes no keys. */
   valueInputPair: (
@@ -113,8 +131,15 @@ export type MenuBuilder = {
   ) => void;
 };
 
+type MouseOnly = { mouseOnly?: boolean };
+
 export function createMenuBuilder(): MenuBuilder {
   const keys = createKeyAllocator();
+  const arrowKeys = (
+    showArrows: boolean,
+    mouseOnly = false,
+  ): [ActionKey | null, ActionKey | null] =>
+    showArrows && !mouseOnly ? [keys.next(), keys.next()] : [null, null];
 
   return {
     nextKey: keys.next,
@@ -125,11 +150,16 @@ export function createMenuBuilder(): MenuBuilder {
     description: appendDescription,
     wideDescription: appendDescription,
 
-    cheat(label, status, onActivate, options = {}) {
-      const key = options.key ?? keys.next();
+    cheat: ((
+      label: string,
+      status: string | number | boolean | null,
+      onActivate: (event?: MouseEvent) => void,
+      options: { key?: ActionKey; mouseOnly?: boolean } & CheatLayout = {},
+    ) => {
+      const key = options.mouseOnly ? null : (options.key ?? keys.next());
       appendCheat(label, status, key, onActivate, options);
       return key;
-    },
+    }) as MenuBuilder['cheat'],
 
     button(button, options = {}) {
       appendButton(button, options.key ?? keys.next());
@@ -159,7 +189,7 @@ export function createMenuBuilder(): MenuBuilder {
 
     scrollSelector(text, onScroll, options = {}) {
       const showArrows = options.showArrows ?? true;
-      const [left, right] = showArrows ? [keys.next(), keys.next()] : ['', ''];
+      const [left, right] = arrowKeys(showArrows, options.mouseOnly);
       appendScrollSelector(
         text,
         left,
@@ -172,7 +202,7 @@ export function createMenuBuilder(): MenuBuilder {
 
     valueInput(value, inputKey, onCommit, onScroll, options = {}) {
       const showArrows = options.showArrows ?? true;
-      const [left, right] = showArrows ? [keys.next(), keys.next()] : ['', ''];
+      const [left, right] = arrowKeys(showArrows, options.mouseOnly);
       appendValueInput(value, inputKey, onCommit, left, right, onScroll, {
         showArrows,
         accept: options.accept,

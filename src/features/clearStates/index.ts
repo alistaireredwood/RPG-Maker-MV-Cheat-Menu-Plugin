@@ -1,7 +1,9 @@
 import { defineFeature } from '@src/core/feature.ts';
 import { updateMenu } from '@src/core/ui/render.ts';
 import { getSearchKeyword } from '@src/core/ui/widgetState.ts';
+import type { MenuBuilder } from '@src/core/ui/builder.ts';
 import { actorSelector } from '@src/shared/controls/actorSelector.ts';
+import { makeFavourites } from '@src/shared/controls/favourites.ts';
 import {
   getIndexInfo,
   makeScroll,
@@ -17,6 +19,8 @@ const SEARCH_KEY = 'state';
 
 const state = {
   selection: 1,
+  /** a state id; 0 or one no longer starred shows the first favourite */
+  favouriteSelection: 0,
   activeOnly: false,
 };
 
@@ -34,6 +38,17 @@ const scroll = makeScroll({
     state.selection = idx;
   },
   matches: stateMatches,
+});
+
+const favourites = makeFavourites({
+  prefKey: 'stateFavourites',
+  count: () => $dataStates.length,
+  getSelection: () => state.favouriteSelection,
+  setSelection: (id) => {
+    state.favouriteSelection = id;
+  },
+  canAdd: (id) => !!$dataStates[id]?.name,
+  emptyText: 'No favourites – mark a state with ☆ above',
 });
 
 function jumpToFirstMatch(keyword: string): void {
@@ -67,9 +82,8 @@ function forceAddState(actor: Game_Actor, id: number): void {
   actor.refresh();
 }
 
-function toggleSelectedState(): void {
+function toggleState(id: number): void {
   const actor = getSelectedActor();
-  const id = state.selection;
   if (!actor || !$dataStates[id]) return;
   if (actor.isStateAffected(id)) actor.removeState(id);
   else forceAddState(actor, id);
@@ -82,6 +96,24 @@ function toggleActiveOnly(): void {
   jumpToFirstMatch(getSearchKeyword(SEARCH_KEY));
   playToggleSound(state.activeOnly);
   updateMenu();
+}
+
+const statusLabel = (actor: Game_Actor | null, id: number): string =>
+  actor && $dataStates[id] ? onOffLabel(actor.isStateAffected(id)) : 'NULL';
+
+// Takes no keys: the rows above use all of them up to -, and three more
+// (selector + status) would not fit.
+function renderFavourites(ui: MenuBuilder, actor: Game_Actor | null): void {
+  const id = favourites.renderHeader(ui);
+  if (!id) return;
+  const name = $dataStates[id]?.name;
+  ui.scrollSelector(name ? escapeHtml(name) : 'NULL', favourites.scroll, {
+    selectable: true,
+    mouseOnly: true,
+  });
+  ui.cheat('Status:', statusLabel(actor, id), () => toggleState(id), {
+    mouseOnly: true,
+  });
 }
 
 const activeStateNames = (actor: Game_Actor): string[] =>
@@ -118,7 +150,9 @@ export default defineFeature({
         );
 
         ui.searchInput('Search states...', SEARCH_KEY, jumpToFirstMatch);
-        ui.title('State', `${index}/${total}`);
+        ui.title('State', `${index}/${total}`, {
+          actions: [favourites.starAction(id)],
+        });
         ui.cheat(
           'Show:',
           state.activeOnly ? 'Active' : 'All',
@@ -127,11 +161,8 @@ export default defineFeature({
         ui.scrollSelector(item?.name ? escapeHtml(item.name) : 'NULL', scroll, {
           selectable: true,
         });
-        ui.cheat(
-          'Status:',
-          actor && item ? onOffLabel(actor.isStateAffected(id)) : 'NULL',
-          toggleSelectedState,
-        );
+        ui.cheat('Status:', statusLabel(actor, id), () => toggleState(id));
+        renderFavourites(ui, actor);
       },
     },
   ],

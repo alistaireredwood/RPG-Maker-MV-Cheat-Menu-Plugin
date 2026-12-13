@@ -10,7 +10,11 @@ export type TitleAction = {
   onClick: () => void;
 };
 
-export type TitleOptions = { actions?: readonly TitleAction[] };
+export type TitleOptions = {
+  actions?: readonly TitleAction[];
+  /** makes the title a ▸/▾ toggle for the rows the menu draws under it */
+  collapse?: { collapsed: boolean; onToggle: () => void };
+};
 
 export function appendTitle(
   title: string,
@@ -19,15 +23,34 @@ export function appendTitle(
 ): void {
   const titleRow = insertSectionStartRow('cheat-menu-title-row');
   const titleText = titleRow.insertCell();
-  titleText.colSpan = 2;
-  titleText.className = 'cheat-menu-cell-title';
   const sideCell = titleRow.insertCell();
-  sideCell.className = 'cheat-menu-cell-title cheat-menu-title-side';
-  titleText.innerHTML = title;
+  // a count plus a few icons is wider than the status column
+  const wideSide = !!options.actions?.length;
+  titleText.colSpan = wideSide ? 1 : 2;
+  sideCell.colSpan = wideSide ? 2 : 1;
+  titleText.className = 'cheat-menu-cell-title';
+  sideCell.className = wideSide
+    ? 'cheat-menu-cell-title cheat-menu-title-side cheat-menu-title-side-wide'
+    : 'cheat-menu-cell-title cheat-menu-title-side';
+  if (options.collapse) {
+    titleText.appendChild(createCollapseToggle(title, options.collapse));
+  } else {
+    titleText.innerHTML = title;
+  }
   if (sideText) sideCell.innerHTML = sideText;
   for (const action of options.actions ?? []) {
     sideCell.appendChild(createTitleAction(action));
   }
+}
+
+// Not `click`: a re-render between press and release (the 1 s refresh, or a
+// focused input's blur) replaces the button, and the click is lost.
+function onPress(button: HTMLButtonElement, handler: () => void): void {
+  button.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    handler();
+  });
 }
 
 // Mouse only, like the pop-out button: an action key here would shift the
@@ -41,10 +64,21 @@ function createTitleAction(action: TitleAction): HTMLButtonElement {
   button.title = action.title;
   button.innerHTML = action.icon;
   button.tabIndex = -1;
-  button.addEventListener('click', (event) => {
-    event.stopPropagation();
-    action.onClick();
-  });
+  onPress(button, action.onClick);
+  return button;
+}
+
+function createCollapseToggle(
+  title: string,
+  collapse: NonNullable<TitleOptions['collapse']>,
+): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'cheat-menu-title-toggle';
+  button.title = collapse.collapsed ? 'Expand' : 'Collapse';
+  button.innerHTML = `${collapse.collapsed ? '▸' : '▾'} ${title}`;
+  button.tabIndex = -1;
+  onPress(button, collapse.onToggle);
   return button;
 }
 

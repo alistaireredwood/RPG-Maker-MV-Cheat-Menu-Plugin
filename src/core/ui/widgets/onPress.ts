@@ -17,8 +17,6 @@ export function onPress(button: HTMLButtonElement, handler: () => void): void {
 // A field removed by a re-render counts as still focused and would catch the
 // next keys. Value inputs stay: their blur drops the text typed so far.
 function leaveField(doc: Document): void {
-  // cleared here too: until the next frame a re-rendered field has no focus
-  // yet, so there is nothing to blur
   widgetState.activeFieldKey = null;
   const active = doc.activeElement as HTMLElement | null;
   if (!active?.classList.contains('cheat-menu-value-input')) active?.blur();

@@ -112,7 +112,6 @@ Ask: **"should a new game reset this?"** If yes, it goes in the feature's `state
 
 - **The overlay is rebuilt from scratch on every render.** No DOM reference may outlive a render. State that must survive one (focus, caret, typed drafts, search terms) lives in `core/ui/widgetState.ts`, keyed by something stable, never by DOM identity or index.
   - Why: an open menu re-renders every second so values changed by the game show up, and any click may rebuild it. The tick is skipped while text is selected or a textarea is focused, so the user's interaction isn't destroyed.
-  - The panel's scroll position is kept while the same menu stays open. A widget that gets its focus back after a render calls `focus({ preventScroll: true })`. Why: otherwise every tick would scroll back to the focused field.
 - **Key bindings are re-bound on every render** by the widgets that draw them.
 - **A render may fail without breaking the menu.** A throwing `render` shows an error inside the menu.
 - **Never use the global `document` / `window` for overlay work** (focus, selection, `requestAnimationFrame`). Use `getMenuDocument()` / `getMenuWindow()` from `core/ui/popout.ts`. Why: the overlay can be moved into an always-on-top NW.js pop-out window (F7) that shares the game's JS context but has its own document.

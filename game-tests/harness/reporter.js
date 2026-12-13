@@ -72,6 +72,10 @@ export default class CompactReporter {
     for (const [reason, count] of skipped) {
       console.log(`- ${count} skipped ${reason}`);
     }
+    if (passed + failed === 0 && failures.size === 0) {
+      console.log('✗ no test ran');
+      return;
+    }
     const games = new Set(modules.map((module) => module.project.name));
     const seconds = Math.round((Date.now() - this.startedAt) / 1000);
     console.log(

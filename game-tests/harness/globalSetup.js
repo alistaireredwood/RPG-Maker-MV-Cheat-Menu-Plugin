@@ -6,6 +6,13 @@ import { connect, launch, waitFor } from '../../scripts/lib/devtools.js';
 import { installPlugin } from '../../scripts/lib/installPlugin.js';
 import { findNwjs, findPage } from './games.js';
 
+// Otherwise the game stops as soon as another window covers it.
+const KEEP_RUNNING_COVERED = [
+  '--disable-features=CalculateNativeWinOcclusion',
+  '--disable-backgrounding-occluded-windows',
+  '--disable-renderer-backgrounding',
+];
+
 // Saves go to a temp folder, so the ones in the game folder are never touched.
 function prepareGame() {
   SceneManager.isGameActive = () => true;
@@ -36,7 +43,9 @@ export default async function startGame(project) {
   const appDir = existsSync(resolve(gameDir, 'package.json'))
     ? gameDir
     : resolve(gameDir, 'www');
-  const browser = nwjs ? launch(nwjs, [appDir]) : launch(CHROME, CHROME_ARGS);
+  const browser = nwjs
+    ? launch(nwjs, [...KEEP_RUNNING_COVERED, appDir])
+    : launch(CHROME, CHROME_ARGS);
 
   let client;
   let saveDir;
@@ -62,7 +71,7 @@ export default async function startGame(project) {
     project.provide('pageUrl', url);
   } catch (e) {
     await stop();
-    throw e;
+    throw new Error(`${project.name}: ${e.message}`, { cause: e });
   }
   return stop;
 }

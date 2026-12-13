@@ -29,6 +29,7 @@ release/
 .claude/settings.local.json
 
 test-game/
+test-results/
 
 # game-specific extensions stay local
 extensions/*

@@ -11,12 +11,13 @@
     "install:game": "node scripts/install-plugin.js",
     "screenshots": "node scripts/screenshot-menus.js",
     "preview": "vite preview",
-    "lint": "eslint src scripts vite.config.ts eslint.config.js .pnpmfile.cjs",
-    "lint:fix": "eslint src scripts vite.config.ts eslint.config.js .pnpmfile.cjs --fix",
+    "lint": "eslint src scripts game-tests vite.config.ts vitest.game.config.js eslint.config.js .pnpmfile.cjs",
+    "lint:fix": "eslint src scripts game-tests vite.config.ts vitest.game.config.js eslint.config.js .pnpmfile.cjs --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "test:game": "vite build --logLevel warn && vitest run --config vitest.game.config.js"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

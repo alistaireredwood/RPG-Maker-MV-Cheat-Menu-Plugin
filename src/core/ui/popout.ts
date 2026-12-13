@@ -16,7 +16,8 @@ const POPOUT_OPTIONS = {
   title: 'Cheat Menu',
   width: 380,
   height: 640,
-  min_width: 260,
+  // the menu itself needs 320
+  min_width: 340,
   min_height: 200,
   always_on_top: true,
   focus: true,
@@ -43,6 +44,14 @@ export function scrollToFocused(): void {
   const active = getMenuDocument().activeElement;
   if (getPanel().contains(active)) active?.scrollIntoView({ block: 'nearest' });
 }
+
+// The NW.js of MV (0.29) never calls back for about:blank, and keeps a page
+// opened from a non-HTML file in quirks mode, which breaks the font sizes.
+let blankPageUrl: string | null = null;
+const getBlankPageUrl = (): string =>
+  (blankPageUrl ??= URL.createObjectURL(
+    new Blob(['<!doctype html>'], { type: 'text/html' }),
+  ));
 
 const SETUP_MARK = '__cheatMenuPopoutReady';
 const WATCH_INTERVAL_MS = 200;
@@ -121,9 +130,7 @@ export function openPopout(): void {
     return;
   }
 
-  // Any file of the plugin would do, its content gets replaced: for
-  // about:blank the NW.js of MV (0.29) never calls back.
-  nw.Window.open(getStylesheetHref(), POPOUT_OPTIONS, (win) => {
+  nw.Window.open(getBlankPageUrl(), POPOUT_OPTIONS, (win) => {
     popoutWin = win;
     store.isPoppedOut = true;
     forceGameActive();

@@ -8,6 +8,8 @@
     "build": "pnpm typecheck && pnpm lint && vitest run && vite build && node scripts/build-types.js",
     "build:release": "pnpm build && node scripts/build-release.js",
     "build:game": "node scripts/build-game.js",
+    "install:game": "node scripts/install-plugin.js",
+    "screenshots": "node scripts/screenshot-menus.js",
     "preview": "vite preview",
     "lint": "eslint src scripts vite.config.ts eslint.config.js .pnpmfile.cjs",
     "lint:fix": "eslint src scripts vite.config.ts eslint.config.js .pnpmfile.cjs --fix",

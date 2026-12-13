@@ -37,6 +37,13 @@ export const getMenuDocument = (): Document =>
 export const getMenuWindow = (): Window =>
   getMenuDocument().defaultView ?? window;
 
+// Attaching the panel scrolls it to the top, away from the button that keeps
+// the focus.
+export function scrollToFocused(): void {
+  const active = getMenuDocument().activeElement;
+  if (getPanel().contains(active)) active?.scrollIntoView({ block: 'nearest' });
+}
+
 const SETUP_MARK = '__cheatMenuPopoutReady';
 const WATCH_INTERVAL_MS = 200;
 const ATTACH_TIMEOUT_MS = 5000;
@@ -48,12 +55,7 @@ const stopWatch = () => {
   watchTimer = null;
 };
 
-// Builds the popup page once per *document*. The document can be swapped out
-// after nw.Window.open's callback (the initial empty document gets replaced
-// when about:blank commits), so this must be re-runnable on a fresh one.
 const setupPopoutDocument = (popupWindow: Window, doc: Document) => {
-  // doc.write gives a standards-mode page with a guaranteed <head>/<body>
-  // (a bare about:blank is quirks mode and may not have them yet)
   doc.open();
   doc.write(
     '<!doctype html><html><head><meta charset="utf-8"></head>' +
@@ -63,16 +65,13 @@ const setupPopoutDocument = (popupWindow: Window, doc: Document) => {
 
   doc.title = POPOUT_OPTIONS.title;
 
-  // the stylesheet href is already resolved to an absolute URL, so it works
-  // regardless of the popup's base URL (about:blank)
   const css = doc.createElement('link');
   css.rel = 'stylesheet';
   css.type = 'text/css';
   css.href = getStylesheetHref();
+  css.addEventListener('load', scrollToFocused);
   doc.head.appendChild(css);
 
-  // the game's own keydown listener only sees the game window; route the
-  // popup's key presses through the same handlers
   popupWindow.addEventListener('keydown', (event) => onPopupKeyDown(event));
 
   (doc as unknown as Record<string, boolean>)[SETUP_MARK] = true;
@@ -90,7 +89,6 @@ const ensureAttached = (): boolean => {
     popupWindow = popoutWin.window;
     doc = popupWindow?.document;
   } catch (e) {
-    // cross-origin access denied — retrying won't help
     console.error('[CheatMenu] Cannot access pop-out document:', e);
     closePopout(true);
     return false;
@@ -106,6 +104,7 @@ const ensureAttached = (): boolean => {
   if (store.isOpen && panel.parentNode !== doc.body) {
     doc.body.appendChild(panel);
     updateMenu();
+    scrollToFocused();
   }
   return true;
 };
@@ -127,16 +126,11 @@ export function openPopout(): void {
     store.isPoppedOut = true;
     forceGameActive();
 
-    // closed via the window's X button → close the menu (F7 is the way to
-    // dock back into the game window). Programmatic closes already cleared
-    // popoutWin, so this is a no-op for them.
     win.on('closed', () => {
       if (popoutWin === win) closePopout(false);
     });
     win.on('loaded', () => ensureAttached());
 
-    // don't rely on event ordering: keep re-checking while popped out, which
-    // also re-attaches the overlay if the popup's document gets replaced
     let attachedOnce = false;
     const startedAt = Date.now();
     stopWatch();
@@ -154,10 +148,6 @@ export function openPopout(): void {
   });
 }
 
-/**
- * `keepMenuOpen` decides whether the overlay reappears in-game (F7 dock) or
- * the whole menu closes (window X button / menu toggle key).
- */
 export function closePopout(keepMenuOpen = false): void {
   const win = popoutWin;
   popoutWin = null;
@@ -179,9 +169,10 @@ export function closePopout(keepMenuOpen = false): void {
   if (keepMenuOpen && store.isOpen) {
     document.body.appendChild(panel);
     updateMenu();
+    scrollToFocused();
   } else {
     store.isOpen = false;
-    positionMenu(); // shows the in-game indicator again
+    positionMenu();
   }
 }
 
@@ -189,11 +180,10 @@ export function togglePopout(): void {
   if (store.isPoppedOut) {
     closePopout(true);
   } else if (isNwjs()) {
-    // overlay leaves the game window now; setupPopoutDocument re-attaches it
     getPanel().remove();
     openPopout();
   } else {
-    openPopout(); // logs the "requires NW.js" warning
+    openPopout();
     return;
   }
   SoundManager.playSystemSound(0);
@@ -203,7 +193,5 @@ export function installPopout(options: {
   onKeyDown: (event: KeyboardEvent) => void;
 }): void {
   onPopupKeyDown = options.onKeyDown;
-  // F5 reload / game shutdown — don't leave an orphaned window behind holding
-  // references to the old context
   window.addEventListener('beforeunload', () => closePopout());
 }

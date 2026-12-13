@@ -163,7 +163,7 @@ Separate scripts (`Cheat_Menu.<name>.js`) can add features without rebuilding th
 
 ## Code style
 
-- **Target is Chromium 65** (MV 1.6's NW.js). Vite transpiles syntax but adds no polyfills, so newer built-ins (`Array.prototype.flatMap` / `flat` / `at`, `Object.fromEntries`, `structuredClone`, …) must not be used outside tests. `tsconfig` `lib` is ES2020, so the type checker doesn't catch all of them.
+- **Target is Chromium 65** (MV 1.6's NW.js). Vite transpiles syntax but adds no polyfills, so newer built-ins (`Array.prototype.flatMap` / `flat` / `at`, `Object.fromEntries`, `String.prototype.trimStart` / `trimEnd`, `structuredClone`, …) must not be used outside tests. `tsconfig` `lib` is ES2020, so the type checker doesn't catch all of them.
 - **Comments explain why, never what.** Engine quirks, MV / MZ differences, save-compatibility reasons and rejected alternatives deserve a comment. What the code does should be readable from names and small functions.
 - **Pure logic goes in its own file** (`format.ts`, `parseVariableInput.ts`) so it can be unit-tested without the engine.
 - Prettier formats everything (`pnpm format`). ESLint (`typescript-eslint` recommended + boundaries) stays at 0 warnings and 0 errors and runs as part of the build.

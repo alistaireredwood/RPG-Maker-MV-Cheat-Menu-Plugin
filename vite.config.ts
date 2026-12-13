@@ -9,7 +9,7 @@ export default defineConfig({
     environment: 'node',
   },
   build: {
-    target: 'chrome66',
+    target: 'chrome65',
     outDir: './release/www/js/plugins',
     // fonts must end up inside Cheat_Menu.css — the only stylesheet file the
     // patcher installs

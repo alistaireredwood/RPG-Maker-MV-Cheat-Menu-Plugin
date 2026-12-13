@@ -180,7 +180,7 @@ export function appendAmountSelection(key1: ActionKey, key2: ActionKey): void {
     getMenuWindow().requestAnimationFrame(() => {
       // the user may have moved to another field since the render
       if (widgetState.activeFieldKey !== FIELD_KEY) return;
-      input.focus();
+      input.focus({ preventScroll: true });
       const len = input.value.length;
       input.setSelectionRange(len, len);
     });

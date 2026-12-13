@@ -48,7 +48,7 @@ export function appendSearchInput(
     getMenuWindow().requestAnimationFrame(() => {
       // the user may have moved to another field since the render
       if (widgetState.activeFieldKey !== fieldKey) return;
-      input.focus();
+      input.focus({ preventScroll: true });
       const len = input.value.length;
       input.setSelectionRange(len, len);
     });

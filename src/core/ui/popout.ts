@@ -3,7 +3,7 @@ import {
   releaseGameActive,
 } from '@src/core/engine/gameActive.ts';
 import { store } from '@src/core/store.ts';
-import { getOverlay, getStylesheetHref } from './dom.ts';
+import { getPanel, getStylesheetHref } from './dom.ts';
 import { positionMenu } from './position.ts';
 import { updateMenu } from './render.ts';
 
@@ -102,9 +102,9 @@ const ensureAttached = (): boolean => {
   }
   if (!doc.body) return false;
 
-  const overlay = getOverlay();
-  if (store.isOpen && overlay.parentNode !== doc.body) {
-    doc.body.appendChild(overlay);
+  const panel = getPanel();
+  if (store.isOpen && panel.parentNode !== doc.body) {
+    doc.body.appendChild(panel);
     updateMenu();
   }
   return true;
@@ -166,8 +166,8 @@ export function closePopout(keepMenuOpen = false): void {
   stopWatch();
   releaseGameActive();
 
-  const overlay = getOverlay();
-  overlay.remove();
+  const panel = getPanel();
+  panel.remove();
   try {
     win?.close(true);
   } catch {
@@ -177,7 +177,7 @@ export function closePopout(keepMenuOpen = false): void {
   if (!wasPoppedOut) return;
 
   if (keepMenuOpen && store.isOpen) {
-    document.body.appendChild(overlay);
+    document.body.appendChild(panel);
     updateMenu();
   } else {
     store.isOpen = false;
@@ -190,7 +190,7 @@ export function togglePopout(): void {
     closePopout(true);
   } else if (isNwjs()) {
     // overlay leaves the game window now; setupPopoutDocument re-attaches it
-    getOverlay().remove();
+    getPanel().remove();
     openPopout();
   } else {
     openPopout(); // logs the "requires NW.js" warning

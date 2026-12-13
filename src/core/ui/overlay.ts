@@ -5,6 +5,7 @@ import { createMenuBuilder } from './builder.ts';
 import {
   getIndicator,
   getOverlay,
+  getPanel,
   installIndicator,
   installStylesheet,
 } from './dom.ts';
@@ -34,6 +35,9 @@ function renderMenu(): void {
     const prev = prevMenuId;
     prevMenuId = store.currentMenuId;
 
+    const panel = getPanel();
+    const scrollTop = prev === prevMenuId ? panel.scrollTop : 0;
+
     const overlay = getOverlay();
     if (!menu) {
       if (prev !== null) resetGridFocus();
@@ -57,13 +61,15 @@ function renderMenu(): void {
 
     appendTopBar();
     positionMenu();
+    // emptying the table has scrolled the panel back to the top
+    panel.scrollTop = scrollTop;
     endValueInputPass();
   });
 }
 
 export function openMenu(): void {
   store.isOpen = true;
-  getMenuDocument().body.appendChild(getOverlay());
+  getMenuDocument().body.appendChild(getPanel());
   renderMenu();
   SoundManager.playSystemSound(1);
 }
@@ -71,7 +77,7 @@ export function openMenu(): void {
 export function closeMenu(): void {
   if (store.isPoppedOut) closePopout();
   store.isOpen = false;
-  getOverlay().remove();
+  getPanel().remove();
   SoundManager.playSystemSound(2);
   const indicator = getIndicator();
   if (indicator) indicator.style.display = '';
@@ -81,7 +87,7 @@ export function closeMenu(): void {
 export function resetOverlay(): void {
   store.isOpen = false;
   closePopout();
-  getOverlay().remove();
+  getPanel().remove();
 }
 
 /**
@@ -127,7 +133,7 @@ export function startRenderTimer(): void {
 }
 
 export function installUi(): void {
-  getOverlay();
+  getPanel();
   installStylesheet();
   installIndicator();
   setRenderer(renderMenu);

@@ -124,7 +124,7 @@ function createValueInput(field: ValueField): HTMLInputElement {
     getMenuWindow().requestAnimationFrame(() => {
       // the user may have moved to another field since the render
       if (widgetState.activeValueInputKey !== inputKey) return;
-      input.focus();
+      input.focus({ preventScroll: true });
       const pos = Math.min(
         draft?.caret ?? input.value.length,
         input.value.length,

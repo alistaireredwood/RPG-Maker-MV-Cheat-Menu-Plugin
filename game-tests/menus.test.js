@@ -55,3 +55,14 @@ test('the open menu comes back after a load', async ({ game }) => {
   await game.key('1');
   expect(await game.text()).toMatch(/^Back *Armors/);
 });
+
+test('a save from a newer version keeps its cheat data', async ({ game }) => {
+  const newer = { version: 99, core: {}, items: { selected: [3] } };
+  await game.run((data) => {
+    $gameSystem.CheatMenu = data;
+  }, newer);
+  await game.saveAndLoad();
+  await game.openMenu('Armors');
+  await game.saveAndLoad();
+  expect(await game.run(() => $gameSystem.CheatMenu)).toEqual(newer);
+});

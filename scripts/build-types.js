@@ -1,5 +1,6 @@
 // Bundles the public api (src/api.ts) into one declaration file for
-// extension authors. Kept out of release/www, which is copied into the game.
+// extension authors. Kept out of release/Cheat_Menu, which is copied into the
+// game.
 //
 // Plain rolldown instead of `vite build`: Vite's app pipeline strips the entry
 // exports and minifies the declaration chunk, leaving an empty file.

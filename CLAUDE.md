@@ -5,9 +5,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Repository
 
 - **`src/`** — the plugin, TypeScript + Vite (root `package.json` / `pnpm`)
-- **`patcher/`** — Go CLI dropped into a game folder alongside the plugin; injects plugin entries into the game's `plugins.js` — see `patcher/CLAUDE.md`
-- **`extensions/<name>/`** — local, git-ignored game-specific extensions (script and/or dictionary); `pnpm build:game <name>` builds `release/` for that one game — see `extensions/README.md`
-- **`examples/extension-template/`** — minimal game-specific extension built against `release/types` (`pnpm exec tsc -p examples/extension-template` after `pnpm build`)
+- **`patcher/`** — Go CLI shipped in `release/Cheat_Menu/`, the one folder copied into a game; copies the plugin files into the game and adds their entries to `plugins.js` — see `patcher/CLAUDE.md`
+- **`extensions/<name>/`** — local, git-ignored game-specific extensions (script and/or dictionary); `pnpm build:game <name>` builds `release/Cheat_Menu/` for that one game — see `extensions/README.md`
+- **`examples/extension-template/`** — minimal game-specific extension built against `release/types` (`pnpm exec tsc -p examples/extension-template` after `pnpm build:types`)
 - **`docs/`** — `ARCHITECTURE.md` (the architecture contract) and one detailed document per topic, listed at its end
 
 ## Architecture
@@ -31,7 +31,7 @@ Rules that are easy to break:
 
 ## Verification
 
-After code changes run `pnpm typecheck` and `pnpm lint` (no `--fix`; lint is at 0 warnings and 0 errors — keep it there, boundary violations are errors). Run `pnpm test` when touching code covered by `*.test.ts` or adding pure logic. Lint does not check formatting and there is no pre-commit hook — run `pnpm exec prettier --write <files>`. `pnpm build` runs all of the above and bundles into `release/`. Other scripts: `package.json`.
+After code changes run `pnpm typecheck` and `pnpm lint` (no `--fix`; lint is at 0 warnings and 0 errors — keep it there, boundary violations are errors). Run `pnpm test` when touching code covered by `*.test.ts` or adding pure logic. Lint does not check formatting and there is no pre-commit hook — run `pnpm exec prettier --write <files>`. `pnpm build` runs all of the above and bundles into `release/Cheat_Menu/plugins/`; `pnpm build:release` adds the patcher. Other scripts: `package.json`.
 
 **Run `pnpm test:game` after a change that shows in the game** (about 40 s). It builds the plugin, installs it into every game in `test-game/` (or only `CHEAT_MENU_TEST_GAME`) and runs `game-tests/*.test.js` in the real NW.js of each game. Success is one line and a failure a few, with a screenshot in `test-results/`; look at it only when the text is not enough. Narrow a run with `-t "<name>"` or `--project <game>`. Add a scenario there instead of writing a throwaway script; the rules are in `docs/testing.md`.
 

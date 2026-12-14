@@ -1,13 +1,11 @@
 import { execSync } from 'child_process';
 import { copyFileSync, existsSync, readdirSync, readFileSync } from 'fs';
-import { dirname, resolve } from 'path';
+import { resolve } from 'path';
 import { createInterface } from 'readline/promises';
-import { fileURLToPath } from 'url';
 import { build } from 'vite';
+import { builtPluginsDir, root } from './lib/paths.js';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const extensionsDir = resolve(root, 'extensions');
-const pluginsDir = resolve(root, 'release/www/js/plugins');
 const DICTIONARY = 'Cheat_Menu.dictionary.json';
 // the name ends up in a file name and in the game's plugins.js
 const VALID_NAME = /^[A-Za-z0-9_-]+$/;
@@ -88,7 +86,7 @@ if (hasDictionary) {
   }
 }
 
-// also empties release/www/js/plugins, dropping the files of the last game
+// also empties release/Cheat_Menu/plugins, dropping the files of the last game
 execSync('pnpm build:release', { cwd: root, stdio: 'inherit' });
 
 const pluginFile = `Cheat_Menu.${name}.js`;
@@ -105,7 +103,7 @@ if (hasScript) {
     logLevel: 'warn',
     build: {
       target: 'chrome65',
-      outDir: pluginsDir,
+      outDir: builtPluginsDir,
       emptyOutDir: false,
       lib: {
         entry,
@@ -120,11 +118,11 @@ if (hasScript) {
 }
 
 if (hasDictionary) {
-  copyFileSync(dictionary, resolve(pluginsDir, DICTIONARY));
+  copyFileSync(dictionary, resolve(builtPluginsDir, DICTIONARY));
   console.log(`✓ ${DICTIONARY}`);
 }
 
 console.log(
-  `\nrelease/ is ready for ${name}: copy www/, patcher.exe and ` +
-    'plugins_patch.go.txt into the game folder and run the patcher there.',
+  `\nrelease/Cheat_Menu/ is ready for ${name}: copy the folder next to ` +
+    'Game.exe and run the patcher in it.',
 );

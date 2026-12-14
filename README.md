@@ -46,15 +46,16 @@ Install
 
 * Unpack Game if needed (if you have a single large Game.exe with no /www folder, etc.).
   * I used to use EnigmaVBUnpacker tool by [Kao](https://lifeinhex.com/) (most new games do not require this anymore)
-* Copy and Paste this contents of Cheat_Menu folder into folder with Game.exe
-* Patch your www/js/plugins.js
-  * Backup your www/js/plugins.js file
-  * Patch
-      * Run patcher.exe (it can back up plugins.js for you as plugins.js.bak; an existing plugins.js.bak is kept, so it stays the original)
-        or
-      * Manually Add the following to your plugins.js file, ensure you follow proper JavaScript formating for the $plugins array and include a , at end of the line before where you add this (recommended to add the bottom of plugins.js file)
+* Copy the whole Cheat_Menu folder into the folder with Game.exe
+* Install it into the game, in one of two ways
+  * Run patcher.exe inside the Cheat_Menu folder. It detects MV or MZ, copies the files from Cheat_Menu/plugins into the game's plugins folder and adds them to plugins.js. The original plugins.js is kept as plugins.js.bak
+  * Or by hand
+      * Copy the files from Cheat_Menu/plugins into www/js/plugins (js/plugins for MZ)
+      * Backup your www/js/plugins.js file (js/plugins.js for MZ)
+      * Add the following to your plugins.js file, ensure you follow proper JavaScript formating for the $plugins array and include a , at end of the line before where you add this (recommended to add the bottom of plugins.js file)
         * {"name":"Cheat_Menu","status":true,"description":"","parameters":{}}
- * Delete patcher.exe and plugins_patch.go.txt
+* Delete the Cheat_Menu folder with patcher.exe, the game doesn't need it
+* To update, repeat the steps with the new version: the patcher replaces the files
 
 If the www/js/plugins.js is read only, remove that in the properties or the patch with fail.
 
@@ -83,12 +84,12 @@ Game-specific extensions
 
 A game can get its own cheats (a custom currency, story variables as toggles, …) from a separate script, without rebuilding Cheat Menu.
 
-* Put the extension next to the plugin as `www/js/plugins/Cheat_Menu.<name>.js` (or `js/plugins/` for MZ)
-* Run patcher.exe: it finds `Cheat_Menu.*.js` files by itself. Patching by hand works the same way as for Cheat_Menu, with `"name":"Cheat_Menu.<name>"`. The order in plugins.js doesn't matter
+* Put the extension (`Cheat_Menu.<name>.js`) into `Cheat_Menu/plugins/`, next to `Cheat_Menu.js`, and run patcher.exe. It installs everything in that folder
+* Installing by hand works the same way as for Cheat_Menu, with `"name":"Cheat_Menu.<name>"`. The order in plugins.js doesn't matter
 * Removing the file and its plugins.js entry removes the extension. Its saved state stays in the save files and comes back if the extension is added again
 * Load extensions only through plugins.js: one registered after the game has started (e.g. pasted into the console) is ignored
 
-Writing one: see `examples/extension-template/` (TypeScript + Vite) and the typings in `types/` of the release. Working in this repo, put it in `extensions/<name>/` and build with `pnpm build:game <name>` (see `extensions/README.md`). An extension pushes `{ name, apiVersion: 1, setup(api) { return [features] }, names }` onto `window.CheatMenuExtensions`. Both `setup` and `names` are optional, but at least one must be there:
+Writing one: see `examples/extension-template/` (TypeScript + Vite) and the typings that `pnpm build:types` writes to `release/types/`. Working in this repo, put it in `extensions/<name>/` and build with `pnpm build:game <name>` (see `extensions/README.md`). An extension pushes `{ name, apiVersion: 1, setup(api) { return [features] }, names }` onto `window.CheatMenuExtensions`. Both `setup` and `names` are optional, but at least one must be there:
 
 * `setup` returns the extension's cheats. Feature and menu ids must start with `ext.`
 * `names` labels variables and switches in the same format as the [names dictionary](#variable-and-switch-names-dictionary) (an extension may consist of names only). A dictionary file overrides them
@@ -100,7 +101,7 @@ Variable and switch names dictionary
 
 Many games leave variables and switches unnamed, or name them in a language you don't read. A dictionary fills in and translates those names in the Variables and Switches menus. It changes only the labels shown in the menu, never the game's data.
 
-* Put `Cheat_Menu.dictionary.json` next to the plugin: `www/js/plugins/` (or `js/plugins/` for MZ). No plugins.js entry is needed
+* Put `Cheat_Menu.dictionary.json` next to the plugin: `www/js/plugins/` (or `js/plugins/` for MZ). No plugins.js entry is needed. The patcher also installs it from `Cheat_Menu/plugins/`, replacing the one in the game
 * Or import a dictionary file in the Dictionary menu (Import file…), without touching the game folder. It is kept for this game, replaces an earlier import and wins over `Cheat_Menu.dictionary.json`
 * Copy all names (Dictionary menu) puts every name the Variables and Switches menus show, your own variable names included, on the clipboard as a dictionary to share or keep
 * A variable you renamed in the Variables menu keeps your name
@@ -129,4 +130,4 @@ Uninstall
 * Remove plugin entry from www/js/plugins.js
   * Be sure to remove the comma from new last entry if this plugin was last in the list
   * Ideally you can just restore you backup of plugins.js
-* Delete patcher.exe and plugins_patch.go.txt if you haven't already
+* Delete the Cheat_Menu folder next to Game.exe if you haven't already

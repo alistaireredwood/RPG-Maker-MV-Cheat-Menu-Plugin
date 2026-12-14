@@ -10,9 +10,9 @@ export default defineConfig({
   },
   build: {
     target: 'chrome65',
-    outDir: './release/www/js/plugins',
-    // fonts must end up inside Cheat_Menu.css — the only stylesheet file the
-    // patcher installs
+    outDir: './release/Cheat_Menu/plugins',
+    // fonts must end up inside Cheat_Menu.css: the plugin loads no other
+    // asset from the game's plugins folder
     assetsInlineLimit: (file) => file.endsWith('.woff2') || undefined,
     rolldownOptions: {
       input: {

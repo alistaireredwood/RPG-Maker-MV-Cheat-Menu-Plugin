@@ -45,9 +45,13 @@ from when there are more. A folder with neither `src/index.ts` nor a dictionary
 is not a game. Outside a terminal (CI, piped input) more than one game needs
 the name.
 
-This rebuilds `release/` with Cheat Menu, the patcher and the files of that one
-game. Then copy `www/`, `patcher.exe` and `plugins_patch.go.txt` from
-`release/` into the game folder (next to `Game.exe`) and run `patcher.exe`
-there. `release/types/` is for extension authors only.
+This rebuilds `release/Cheat_Menu/` with Cheat Menu, the patcher and the files
+of that one game. Copy the whole folder next to the game's `Game.exe` and run
+`patcher.exe` in it. A `Cheat_Menu.dictionary.json` already in the game is
+replaced.
+
+`release/types/` is for extension authors only and never goes into a game.
+`build:game` refreshes it when the game has a script. For the editor to resolve
+`cheat-menu` before the first build, run `pnpm build:types`.
 
 `pnpm build:release` builds Cheat Menu alone, without any game files.

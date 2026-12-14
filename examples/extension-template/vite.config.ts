@@ -1,7 +1,6 @@
 import { defineConfig } from 'vite';
 
-// The file name becomes the plugin name in plugins.js; the patcher finds
-// extensions by the "Cheat_Menu." prefix.
+// The file name becomes the plugin name in plugins.js.
 const PLUGIN_FILE = 'Cheat_Menu.example.js';
 
 export default defineConfig({

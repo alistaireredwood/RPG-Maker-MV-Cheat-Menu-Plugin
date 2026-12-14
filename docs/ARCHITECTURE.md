@@ -33,7 +33,7 @@ Every file in `src/` belongs to exactly one layer.
 
 - A feature never imports another feature. What two features need moves to `shared`.
 - Core reaches features only through the feature contract.
-- The linter enforces these boundaries as errors. They are never bypassed or disabled.
+- The linter enforces these boundaries as errors. They are never bypassed or disabled. A new app file, layer or kind of folder needs a linter rule first.
 
 ## Rules
 
@@ -41,8 +41,8 @@ Every file in `src/` belongs to exactly one layer.
 2. **Explicit registration.** Features are listed by hand in one place. There is no auto-discovery.
 3. **One feature contract.** Every feature, built-in or from an extension, is declared with `defineFeature` and acts only through its hooks and menus.
 4. **Isolation.** A failing feature, hook, menu or extension never breaks the others or the game.
-5. **The player's save is safe.** Persisted ids are never renamed, older saves stay loadable, and data the plugin doesn't recognize is preserved.
-6. **Nothing foreign on engine objects.** The engine is changed only through the core patching mechanism, and no plugin data is stored on engine objects, except the one save container owned by core.
+5. **The player's save is safe.** Persisted ids are never renamed, older saves stay loadable, and the saved state of features that aren't registered is preserved.
+6. **Nothing foreign on engine objects.** Engine methods are changed only through the core patching mechanism, and no plugin data is stored on engine objects, except the one save container owned by core.
 7. **One way to draw.** Menus are drawn only through the `MenuBuilder` and shared controls, and hold no state in the DOM.
 8. **The plugin knows no game.** Game-specific code lives in extensions, which see only the public, versioned `api`. Growing it is a deliberate decision.
 9. **The oldest supported runtime sets the limit.** Shipped code runs in the NW.js of RPG Maker MV 1.6 (Chromium 65) as well as in MZ.

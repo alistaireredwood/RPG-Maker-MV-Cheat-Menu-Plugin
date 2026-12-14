@@ -1,6 +1,6 @@
 {
-  // Points at the typings in ../../release/types (run `pnpm build` in the
-  // repo root first). Outside this repo, copy release/types into ./types and
+  // Points at the typings in ../../release/types (run `pnpm build:types` in
+  // the repo root first). Outside this repo, copy release/types into ./types and
   // replace "../../release/types" with "./types" below.
   "compilerOptions": {
     "target": "ES2020",

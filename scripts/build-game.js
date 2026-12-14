@@ -93,6 +93,8 @@ execSync('pnpm build:release', { cwd: root, stdio: 'inherit' });
 
 const pluginFile = `Cheat_Menu.${name}.js`;
 if (hasScript) {
+  // the extension compiles against the api of this very build
+  execSync('pnpm build:types', { cwd: root, stdio: 'inherit' });
   execSync(`pnpm exec tsc -p "extensions/${name}"`, {
     cwd: root,
     stdio: 'inherit',

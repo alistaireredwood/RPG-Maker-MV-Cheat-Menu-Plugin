@@ -5,8 +5,9 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc",
-    "build": "pnpm typecheck && pnpm lint && vitest run && vite build && node scripts/build-types.js",
+    "build": "pnpm typecheck && pnpm lint && vitest run && vite build",
     "build:release": "pnpm build && node scripts/build-release.js",
+    "build:types": "node scripts/build-types.js",
     "build:game": "node scripts/build-game.js",
     "install:game": "node scripts/install-plugin.js",
     "screenshots": "node scripts/screenshot-menus.js",

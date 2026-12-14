@@ -26,73 +26,11 @@ func writeGameFile(t *testing.T, root string, rel string, content string) string
 	return full
 }
 
-func engineByName(t *testing.T, name string) *RPGMakerEngineType {
-	t.Helper()
-	for i := range RPGMakerEngineTypes {
-		if RPGMakerEngineTypes[i].Name == name {
-			return &RPGMakerEngineTypes[i]
-		}
-	}
-	t.Fatalf("engine %q not found", name)
-	return nil
-}
-
-func TestResolveAutoDetectsMV(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins.js", populatedPluginsJs)
-
-	engineType := ResolveEngineType(dir, Auto)
-	if engineType == nil || engineType.Name != "MV" {
-		t.Fatalf("expected MV, got %v", engineType)
-	}
-}
-
-func TestResolveAutoDetectsMZ(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
-
-	engineType := ResolveEngineType(dir, Auto)
-	if engineType == nil || engineType.Name != "MZ" {
-		t.Fatalf("expected MZ, got %v", engineType)
-	}
-}
-
-func TestResolveAutoFailsWhenNoPluginsJs(t *testing.T) {
-	if engineType := ResolveEngineType(t.TempDir(), Auto); engineType != nil {
-		t.Fatalf("expected nil, got %v", engineType)
-	}
-}
-
-func TestResolveExplicitEngineMatches(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins.js", populatedPluginsJs)
-
-	engineType := ResolveEngineType(dir, "MV")
-	if engineType == nil || engineType.Name != "MV" {
-		t.Fatalf("expected MV, got %v", engineType)
-	}
-}
-
-func TestResolveExplicitEngineOnWrongGameFails(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs) // MZ layout
-
-	if engineType := ResolveEngineType(dir, "MV"); engineType != nil {
-		t.Fatalf("expected nil for MV selection on MZ game, got %v", engineType)
-	}
-}
-
-func TestResolveUnknownEngineFails(t *testing.T) {
-	if engineType := ResolveEngineType(t.TempDir(), "XP"); engineType != nil {
-		t.Fatalf("expected nil for unknown engine, got %v", engineType)
-	}
-}
-
 func TestInjectIntoEmptyArray(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", "var $plugins = [];\n")
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != Patched {
 		t.Fatalf("expected Patched, got %v", result)
 	}
 
@@ -111,7 +49,7 @@ func TestInjectRefusesBlankName(t *testing.T) {
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", original)
 
 	for _, name := range []string{"", "  ", "\r"} {
-		if result := InjectPatchPlugin(pluginsJs, name, false); result != PatchFailed {
+		if result := InjectPatchPlugin(pluginsJs, name); result != PatchFailed {
 			t.Fatalf("name %q: expected PatchFailed, got %v", name, result)
 		}
 	}
@@ -128,7 +66,7 @@ func TestInjectIntoPopulatedArray(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != Patched {
 		t.Fatalf("expected Patched, got %v", result)
 	}
 
@@ -146,10 +84,10 @@ func TestInjectedFileIsStillParseable(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
 
-	InjectPatchPlugin(pluginsJs, "Cheat_Menu", false)
+	InjectPatchPlugin(pluginsJs, "Cheat_Menu")
 
 	// a second injection of a different plugin re-parses the patched file
-	if result := InjectPatchPlugin(pluginsJs, "Other_Plugin", false); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Other_Plugin"); result != Patched {
 		t.Fatalf("patched file no longer parseable, got %v", result)
 	}
 }
@@ -158,13 +96,13 @@ func TestInjectAlreadyPatched(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
 
-	InjectPatchPlugin(pluginsJs, "Cheat_Menu", false)
+	InjectPatchPlugin(pluginsJs, "Cheat_Menu")
 	before, err := os.ReadFile(pluginsJs)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != AlreadyPatched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != AlreadyPatched {
 		t.Fatalf("expected AlreadyPatched, got %v", result)
 	}
 
@@ -179,7 +117,7 @@ func TestInjectAlreadyPatched(t *testing.T) {
 
 func TestInjectMissingFileFails(t *testing.T) {
 	pluginsJs := path.Join(t.TempDir(), "js/plugins.js")
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != PatchFailed {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != PatchFailed {
 		t.Fatalf("expected PatchFailed, got %v", result)
 	}
 }
@@ -188,7 +126,7 @@ func TestInjectInvalidJsFails(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", "this is not javascript {{{")
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != PatchFailed {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != PatchFailed {
 		t.Fatalf("expected PatchFailed, got %v", result)
 	}
 }
@@ -197,7 +135,7 @@ func TestInjectWithoutPluginsArrayFails(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", "var somethingElse = 1;\n")
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", false); result != PatchFailed {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != PatchFailed {
 		t.Fatalf("expected PatchFailed, got %v", result)
 	}
 }
@@ -206,7 +144,7 @@ func TestBackupHoldsOriginalContent(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", true); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != Patched {
 		t.Fatalf("expected Patched, got %v", result)
 	}
 
@@ -223,10 +161,10 @@ func TestBackupIsNotOverwrittenByLaterRuns(t *testing.T) {
 	dir := t.TempDir()
 	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
 
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", true); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != Patched {
 		t.Fatalf("expected Patched, got %v", result)
 	}
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu.someGame", true); result != Patched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu.someGame"); result != Patched {
 		t.Fatalf("expected Patched, got %v", result)
 	}
 
@@ -239,139 +177,15 @@ func TestBackupIsNotOverwrittenByLaterRuns(t *testing.T) {
 	}
 }
 
-func TestNoBackupWhenDisabled(t *testing.T) {
-	dir := t.TempDir()
-	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
-
-	InjectPatchPlugin(pluginsJs, "Cheat_Menu", false)
-
-	if _, err := os.Stat(pluginsJs + ".bak"); err == nil {
-		t.Fatal("backup must not be created when disabled")
-	}
-}
-
 func TestNoBackupWhenAlreadyPatched(t *testing.T) {
 	dir := t.TempDir()
-	pluginsJs := writeGameFile(t, dir, "js/plugins.js", populatedPluginsJs)
+	pluginsJs := writeGameFile(t, dir, "js/plugins.js", "var $plugins = [{\"name\":\"Cheat_Menu\"}];\n")
 
-	InjectPatchPlugin(pluginsJs, "Cheat_Menu", false)
-	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu", true); result != AlreadyPatched {
+	if result := InjectPatchPlugin(pluginsJs, "Cheat_Menu"); result != AlreadyPatched {
 		t.Fatalf("expected AlreadyPatched, got %v", result)
 	}
 
 	if _, err := os.Stat(pluginsJs + ".bak"); err == nil {
 		t.Fatal("backup must not be written when nothing was injected")
-	}
-}
-
-func TestMZPostPatchCopiesPluginFile(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin v1")
-	writeGameFile(t, dir, "js/plugins/.keep", "")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	got, err := os.ReadFile(path.Join(dir, "js/plugins/Cheat_Menu.js"))
-	if err != nil {
-		t.Fatal("plugin file was not copied:", err)
-	}
-	if string(got) != "plugin v1" {
-		t.Fatalf("unexpected copy content: %q", got)
-	}
-}
-
-func TestMZPostPatchRefreshesExistingCopy(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin v2")
-	writeGameFile(t, dir, "js/plugins/Cheat_Menu.js", "plugin v1")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	got, err := os.ReadFile(path.Join(dir, "js/plugins/Cheat_Menu.js"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "plugin v2" {
-		t.Fatalf("expected refreshed copy, got %q", got)
-	}
-}
-
-func TestMZPostPatchCopiesStylesheet(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin")
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.css", "css v1")
-	writeGameFile(t, dir, "js/plugins/.keep", "")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	got, err := os.ReadFile(path.Join(dir, "js/plugins/Cheat_Menu.css"))
-	if err != nil {
-		t.Fatal("stylesheet was not copied:", err)
-	}
-	if string(got) != "css v1" {
-		t.Fatalf("unexpected stylesheet content: %q", got)
-	}
-}
-
-func TestMZPostPatchWithoutStylesheet(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin")
-	writeGameFile(t, dir, "js/plugins/.keep", "")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	if _, err := os.Stat(path.Join(dir, "js/plugins/Cheat_Menu.js")); err != nil {
-		t.Fatal("plugin file was not copied:", err)
-	}
-	if _, err := os.Stat(path.Join(dir, "js/plugins/Cheat_Menu.css")); err == nil {
-		t.Fatal("no stylesheet should be created when the source has none")
-	}
-}
-
-func TestMZPostPatchCopiesDictionary(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin")
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.dictionary.json", "dict v2")
-	writeGameFile(t, dir, "js/plugins/Cheat_Menu.dictionary.json", "dict v1")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	got, err := os.ReadFile(path.Join(dir, "js/plugins/Cheat_Menu.dictionary.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(got) != "dict v2" {
-		t.Fatalf("expected refreshed dictionary, got %q", got)
-	}
-}
-
-func TestMZPostPatchWithoutDictionary(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.js", "plugin")
-	writeGameFile(t, dir, "js/plugins/.keep", "")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu")
-
-	if _, err := os.Stat(path.Join(dir, "js/plugins/Cheat_Menu.dictionary.json")); err == nil {
-		t.Fatal("no dictionary should be created when the source has none")
-	}
-}
-
-func TestMZPostPatchCopiesDictionaryOnlyWithMainPlugin(t *testing.T) {
-	dir := t.TempDir()
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.ext.js", "ext")
-	writeGameFile(t, dir, "www/js/plugins/Cheat_Menu.dictionary.json", "dict")
-	writeGameFile(t, dir, "js/plugins/.keep", "")
-
-	engineByName(t, "MZ").PostPatch(dir, "Cheat_Menu.ext")
-
-	if _, err := os.Stat(path.Join(dir, "js/plugins/Cheat_Menu.dictionary.json")); err == nil {
-		t.Fatal("an extension must not copy the dictionary")
-	}
-}
-
-func TestMVHasNoPostPatch(t *testing.T) {
-	if engineByName(t, "MV").PostPatch != nil {
-		t.Fatal("MV must not define a PostPatch step")
 	}
 }

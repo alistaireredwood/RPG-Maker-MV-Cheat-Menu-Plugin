@@ -10,7 +10,7 @@ An extension is a separate plugin script (`Cheat_Menu.<name>.js`) that adds feat
 
 - Cheat Menu stays game-agnostic,
 - an extension doesn't need a Cheat Menu rebuild, and keeps working across Cheat Menu updates as long as the contract's major version matches,
-- installing and removing one is the same as for any plugin (a file + its `plugins.js` entry; the patcher picks up `Cheat_Menu.*.js` by itself).
+- installing and removing one is the same as for any plugin (a file + its `plugins.js` entry; the patcher installs every file in `Cheat_Menu/plugins/`).
 
 An extension feature is a normal feature: the same `defineFeature` contract, lifecycle hooks, `MenuBuilder`, persistence and grid placement as a built-in. There is no second, weaker kind of feature to maintain.
 
@@ -111,14 +111,14 @@ An extension can provide labels for variables and switches (ids a game left unna
 - **Below every source the user controls.** The user's own renames and `Cheat_Menu.dictionary.json` override extension names, which only beat the game's `System.json`, and any future user-controlled source must override them too. The extension author knows the game, but the player has the final word.
 - An error in `names` is logged and doesn't unregister the features already loaded.
 
-### Typings are a release artifact
+### Typings are generated on demand
 
-`release/types/` holds what an extension author compiles against:
+`pnpm build:types` writes to `release/types/` what an extension author compiles against. It is not part of `pnpm build`, because a player never needs it; `pnpm build:game` runs it for a game with a script:
 
 - `Cheat_Menu.d.ts`, bundled from `src/api.ts` (`scripts/build-types.js`). `api.ts` imports implementation modules as types only, so the bundle has no runtime code and doesn't depend on Cheat Menu's internal layout.
 - `engine/`, a copy of the ambient engine typings the plugin is written against, because the `api` refers to engine classes (`Game_Actor`, …) as globals.
 
-The typings are bundled with plain rolldown + `rolldown-plugin-dts` rather than `vite build`, because Vite's app pipeline strips the entry's exports and minifies the declaration chunk, leaving an empty file. They are kept out of `release/www/`, which is copied into the game.
+The typings are bundled with plain rolldown + `rolldown-plugin-dts` rather than `vite build`, because Vite's app pipeline strips the entry's exports and minifies the declaration chunk, leaving an empty file. They are kept out of `release/Cheat_Menu/`, which is copied into the game.
 
 ### How an extension is built
 
@@ -126,12 +126,12 @@ The template shows the expected output:
 
 - an IIFE, because RPG Maker loads plugins as classic `<script>`s and an IIFE keeps every top-level name out of `window`;
 - the same target as Cheat Menu (`chrome65`), for the same reason: MV 1.6's NW.js and no polyfills;
-- a file name of `Cheat_Menu.<name>.js`, because the file name becomes the plugin name in `plugins.js` and the `Cheat_Menu.` prefix is how the patcher finds it.
+- a file name of `Cheat_Menu.<name>.js`, because the file name becomes the plugin name in `plugins.js` and the `Cheat_Menu.` prefix shows which plugin it belongs to.
 
 Inside this repo, extensions live in `extensions/<name>/` (git-ignored except its README and `tsconfig.base.json`) and `pnpm build:game <name>` (`scripts/build-game.js`) produces the same output without a per-extension Vite config:
 
 - the folder name is the plugin name, so the build script knows no game and the convention replaces a manifest;
-- it rebuilds `release/` from scratch, so `release/www/` holds Cheat Menu plus that one game's script and `Cheat_Menu.dictionary.json`, never files left from another game;
+- it rebuilds `release/Cheat_Menu/plugins/` from scratch, so it holds Cheat Menu plus that one game's script and `Cheat_Menu.dictionary.json`, never files left from another game;
 - the template stays standalone, for authors working outside this repo.
 
 ## Changing the contract
@@ -142,7 +142,7 @@ When adding to `api`:
 2. Add the value in `src/createApi.ts`, frozen like the rest.
 3. Update the pinned keys in `src/createApi.test.ts`.
 4. Keep `API_VERSION`. Show the new member in `examples/extension-template/` when it is something most extensions will want.
-5. `pnpm build`, then `pnpm exec tsc -p examples/extension-template`.
+5. `pnpm build`, `pnpm build:types`, then `pnpm exec tsc -p examples/extension-template`.
 
 A breaking change additionally bumps `API_VERSION`. Every published extension stops loading until it is updated, so prefer adding a new member next to the old one over changing the old one.
 

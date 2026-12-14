@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SAVE_VERSION } from './persistence.ts';
+import { CORE_DEFAULTS, SAVE_VERSION } from './persistence.ts';
 import { restoreSession, saveSession } from './session.ts';
 import { store } from './store.ts';
 
@@ -21,6 +21,20 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+});
+
+describe('restoreSession', () => {
+  it('starts from the defaults for a save of a newer version', () => {
+    store.position = 3;
+    store.currentMenuId = 'items';
+    gameSystem.CheatMenu = {
+      version: SAVE_VERSION + 1,
+      core: { position: 2, currentMenuId: 'armors' },
+    };
+    restoreSession();
+    expect(store.position).toBe(CORE_DEFAULTS.position);
+    expect(store.currentMenuId).toBe(CORE_DEFAULTS.currentMenuId);
+  });
 });
 
 describe('saveSession', () => {

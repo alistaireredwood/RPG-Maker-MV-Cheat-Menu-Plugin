@@ -1,6 +1,6 @@
 # Game-specific extensions
 
-This document explains why the extension mechanism exists and why it is shaped the way it is. The rules themselves are summarized in [`ARCHITECTURE.md`](ARCHITECTURE.md#game-specific-extensions). This document is about the reasons behind them. Read it before changing the extension contract or the public `api`.
+This document explains why the extension mechanism exists and why it is shaped the way it is. The architecture contract it follows is [`ARCHITECTURE.md`](ARCHITECTURE.md). Read it before changing the extension contract or the public `api`.
 
 ## Why extensions
 

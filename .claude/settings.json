@@ -1,4 +1,7 @@
 {
+  "permissions": {
+    "ask": ["Edit(/docs/ARCHITECTURE.md)"]
+  },
   "hooks": {
     "PreToolUse": [
       {

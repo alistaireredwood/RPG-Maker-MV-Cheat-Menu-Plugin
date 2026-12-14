@@ -46,6 +46,12 @@ export function isV2(raw: unknown): raw is SaveData {
   return isRecord(raw) && raw.version === SAVE_VERSION;
 }
 
+/** Such data must stay as it is: writing v2 over it would lose it for good. */
+export const isNewerSave = (raw: unknown): boolean =>
+  isRecord(raw) &&
+  typeof raw.version === 'number' &&
+  raw.version > SAVE_VERSION;
+
 export function migrateV1(
   v1: Readonly<Record<string, unknown>>,
   ctx: MigrationContext,

@@ -1,5 +1,6 @@
 import {
   CORE_DEFAULTS,
+  isNewerSave,
   migrate,
   readSlice,
   writeSave,
@@ -26,11 +27,10 @@ const migrationContext = (): MigrationContext => ({
   v1MenuOrder,
 });
 
-const loadSaved = () =>
-  migrate(
-    typeof $gameSystem !== 'undefined' ? $gameSystem?.CheatMenu : undefined,
-    migrationContext(),
-  );
+const storedData = (): unknown =>
+  typeof $gameSystem !== 'undefined' ? $gameSystem?.CheatMenu : undefined;
+
+const loadSaved = () => migrate(storedData(), migrationContext());
 
 /**
  * A feature's slice as the current save holds it, also before the session is
@@ -48,6 +48,11 @@ export function readSavedSlice(
  * game objects already exist.
  */
 export function restoreSession(): void {
+  if (isNewerSave(storedData())) {
+    console.warn(
+      '[CheatMenu] this save comes from a newer Cheat Menu — its cheat settings are kept, changes made now are not saved.',
+    );
+  }
   const saved = loadSaved();
   const core = readSlice({ ...CORE_DEFAULTS }, saved?.core);
   store.position = core.position;
@@ -62,6 +67,7 @@ export function saveSession(): void {
   // never opened since the last load: live state still belongs to the previous
   // session — keep what the loaded save holds instead of overwriting it
   if (!store.restored) return;
+  if (isNewerSave(storedData())) return;
 
   emit('onSave');
   $gameSystem.CheatMenu = writeSave(

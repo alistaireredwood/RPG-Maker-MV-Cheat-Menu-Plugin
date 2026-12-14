@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  isNewerSave,
   migrate,
   migrateV1,
   readSlice,
@@ -106,6 +107,16 @@ describe('migrate', () => {
 
   it('rejects unknown versions instead of guessing', () => {
     expect(migrate({ version: 99, core: {} }, ctx)).toBeNull();
+  });
+});
+
+describe('isNewerSave', () => {
+  it('is true only for a higher version number', () => {
+    expect(isNewerSave({ version: SAVE_VERSION + 1 })).toBe(true);
+    expect(isNewerSave({ version: SAVE_VERSION })).toBe(false);
+    expect(isNewerSave({ version: 'x' })).toBe(false);
+    expect(isNewerSave({ position: 2 })).toBe(false);
+    expect(isNewerSave(undefined)).toBe(false);
   });
 });
 

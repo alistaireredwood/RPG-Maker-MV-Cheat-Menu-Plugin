@@ -48,7 +48,7 @@ Install
   * I used to use EnigmaVBUnpacker tool by [Kao](https://lifeinhex.com/) (most new games do not require this anymore)
 * Copy the whole Cheat_Menu folder into the folder with Game.exe
 * Install it into the game, in one of two ways
-  * Run patcher.exe inside the Cheat_Menu folder. It detects MV or MZ, copies the files from Cheat_Menu/plugins into the game's plugins folder and adds them to plugins.js. The original plugins.js is kept as plugins.js.bak
+  * Run patcher.exe inside the Cheat_Menu folder. It detects MV or MZ, copies the files from Cheat_Menu/plugins into the game's plugins folder and adds them to plugins.js. The plugins.js from before the first patch is kept as plugins.js.bak. An existing plugins.js.bak is never replaced, so delete or rename it before patching again after a game update
   * Or by hand
       * Copy the files from Cheat_Menu/plugins into www/js/plugins (js/plugins for MZ)
       * Backup your www/js/plugins.js file (js/plugins.js for MZ)
@@ -84,7 +84,7 @@ Game-specific extensions
 
 A game can get its own cheats (a custom currency, story variables as toggles, …) from a separate script, without rebuilding Cheat Menu.
 
-* Put the extension (`Cheat_Menu.<name>.js`) into `Cheat_Menu/plugins/`, next to `Cheat_Menu.js`, and run patcher.exe. It installs everything in that folder
+* Put the extension (`Cheat_Menu.<name>.js`) into `Cheat_Menu/plugins/`, next to `Cheat_Menu.js`, and run patcher.exe. It installs every file in that folder, but no subfolders
 * Installing by hand works the same way as for Cheat_Menu, with `"name":"Cheat_Menu.<name>"`. The order in plugins.js doesn't matter
 * Removing the file and its plugins.js entry removes the extension. Its saved state stays in the save files and comes back if the extension is added again
 * Load extensions only through plugins.js: one registered after the game has started (e.g. pasted into the console) is ignored
@@ -129,5 +129,5 @@ Uninstall
 * Delete www/js/plugins/Cheat_Menu.js and www/js/plugins/Cheat_Menu.css
 * Remove plugin entry from www/js/plugins.js
   * Be sure to remove the comma from new last entry if this plugin was last in the list
-  * Ideally you can just restore you backup of plugins.js
+  * Ideally you can just restore you backup of plugins.js, unless the game was updated since the backup was made
 * Delete the Cheat_Menu folder next to Game.exe if you haven't already

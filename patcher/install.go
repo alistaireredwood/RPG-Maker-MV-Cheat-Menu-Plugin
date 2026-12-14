@@ -57,11 +57,20 @@ func Install(installDir string, selectEngine func([]RPGMakerEngineType) (RPGMake
 		return false
 	}
 
-	ok := true
+	_, err = os.Stat(pluginsJs + backupSuffix)
+	hadBackup := err == nil
+	ok, changed := true, false
 	for _, name := range pluginNames {
-		if InjectPatchPlugin(pluginsJs, name) == PatchFailed {
+		switch InjectPatchPlugin(pluginsJs, name) {
+		case PatchFailed:
 			ok = false
+		case Patched:
+			changed = true
 		}
+	}
+	// after a game update the old backup no longer matches the game
+	if hadBackup && changed {
+		_, _ = Yellow.Printf("\"%s\" already existed and was kept, it may come from an older version of the game\n", pluginsJs+backupSuffix)
 	}
 	return ok
 }
@@ -83,9 +92,11 @@ func listFiles(dir string) ([]string, error) {
 	}
 	var files []string
 	for _, entry := range entries {
-		if !entry.IsDir() {
-			files = append(files, entry.Name())
+		if entry.IsDir() {
+			_, _ = Yellow.Printf("skipping the folder \"%s\", only files are installed\n", filepath.Join(dir, entry.Name()))
+			continue
 		}
+		files = append(files, entry.Name())
 	}
 	return files, nil
 }

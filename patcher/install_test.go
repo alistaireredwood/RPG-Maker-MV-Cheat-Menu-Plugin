@@ -153,18 +153,77 @@ func TestCancelledPromptChangesNothing(t *testing.T) {
 	}
 }
 
-func expectPlacementHint(t *testing.T, installDir string) {
+func installWithOutput(t *testing.T, installDir string) (bool, string) {
 	t.Helper()
 	var output bytes.Buffer
 	original := color.Output
 	color.Output = &output
 	defer func() { color.Output = original }()
+	ok := Install(installDir, noPrompt(t))
+	return ok, output.String()
+}
 
-	if Install(installDir, noPrompt(t)) {
+func TestKeptBackupIsReportedOnlyWhenItIsOlderThanTheRun(t *testing.T) {
+	const message = "already existed and was kept"
+	game := t.TempDir()
+	writeGameFile(t, game, "js/plugins.js", populatedPluginsJs)
+	installDir := writeInstallFolder(t, game)
+
+	if ok, output := installWithOutput(t, installDir); !ok || strings.Contains(output, message) {
+		t.Errorf("first install: ok %v, %s", ok, output)
+	}
+	if ok, output := installWithOutput(t, installDir); !ok || strings.Contains(output, message) {
+		t.Errorf("nothing was patched: ok %v, %s", ok, output)
+	}
+
+	// a game update ships its own plugins.js
+	writeGameFile(t, game, "js/plugins.js", "var $plugins = [];\n")
+	if ok, output := installWithOutput(t, installDir); !ok || !strings.Contains(output, message) {
+		t.Errorf("after a game update: ok %v, %s", ok, output)
+	}
+	if readFile(t, game, "js/plugins.js.bak") != populatedPluginsJs {
+		t.Error("the first backup must be kept")
+	}
+}
+
+func TestSkippedSubfolderIsReported(t *testing.T) {
+	game := t.TempDir()
+	writeGameFile(t, game, "js/plugins.js", populatedPluginsJs)
+	installDir := writeInstallFolder(t, game)
+	writeGameFile(t, installDir, "plugins/assets/a.png", "")
+
+	ok, output := installWithOutput(t, installDir)
+	if !ok || !strings.Contains(output, "skipping the folder") {
+		t.Errorf("ok %v, %s", ok, output)
+	}
+}
+
+func TestTurnedOffPluginIsReportedAndLeftOff(t *testing.T) {
+	const message = `"Cheat_Menu" is turned off`
+	for status, want := range map[string]bool{"false": true, "true": false} {
+		game := t.TempDir()
+		pluginsJs := `var $plugins = [{"name":"Cheat_Menu","status":` + status + `}];`
+		writeGameFile(t, game, "js/plugins.js", pluginsJs)
+		writeGameFile(t, game, "Cheat_Menu/plugins/Cheat_Menu.js", "plugin")
+
+		ok, output := installWithOutput(t, path.Join(game, "Cheat_Menu"))
+		if !ok || strings.Contains(output, message) != want {
+			t.Errorf("status %s: ok %v, %s", status, ok, output)
+		}
+		if readFile(t, game, "js/plugins.js") != pluginsJs {
+			t.Errorf("status %s: plugins.js was changed", status)
+		}
+	}
+}
+
+func expectPlacementHint(t *testing.T, installDir string) {
+	t.Helper()
+	ok, output := installWithOutput(t, installDir)
+	if ok {
 		t.Error("expected a failure")
 	}
-	if !strings.Contains(output.String(), `Put the whole "Cheat_Menu" folder next to`) {
-		t.Errorf("no hint where the folder belongs: %s", output.String())
+	if !strings.Contains(output, `Put the whole "Cheat_Menu" folder next to`) {
+		t.Errorf("no hint where the folder belongs: %s", output)
 	}
 }
 

@@ -70,6 +70,9 @@ func InjectPatchPlugin(pluginsDotJs string, patcherName string) PatchResult {
 										if pluginName, ok := property.Value.(*ast.StringLiteral); ok {
 											if pluginName.Value == patcherName {
 												_, _ = Yellow.Printf("\"%s\" is already patched, skipping injection...\n", patcherName)
+												if isTurnedOff(item) {
+													_, _ = Yellow.Printf("\"%s\" is turned off, the game will NOT load it: change its \"status\" to true in \"%s\"\n", patcherName, pluginsDotJs)
+												}
 												return AlreadyPatched
 											}
 										}
@@ -161,15 +164,26 @@ func InjectPatchPlugin(pluginsDotJs string, patcherName string) PatchResult {
 	return panicEngineType(fmt.Sprintf("%s is not a valid plugins.js file", pluginsDotJs))
 }
 
+func isTurnedOff(pluginEntry *ast.ObjectLiteral) bool {
+	for _, property := range pluginEntry.Value {
+		if status, ok := property.Value.(*ast.BooleanLiteral); ok && property.Key == "status" {
+			return !status.Value
+		}
+	}
+	return false
+}
+
 var RPGMakerEngineTypes = []RPGMakerEngineType{
 	{Name: "MV", PluginsJsRel: "www/js/plugins.js"},
 	{Name: "MZ", PluginsJsRel: "js/plugins.js"},
 }
 
+const backupSuffix = ".bak"
+
 // An existing backup is kept: every later patch run would otherwise replace
 // the game's original plugins.js with an already patched one.
 func backupPluginsJs(pluginsDotJs string, content []byte) error {
-	backupFileName := pluginsDotJs + ".bak"
+	backupFileName := pluginsDotJs + backupSuffix
 	if _, err := os.Stat(backupFileName); err == nil {
 		return nil
 	}
